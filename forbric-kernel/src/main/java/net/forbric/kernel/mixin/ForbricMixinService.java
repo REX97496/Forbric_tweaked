@@ -404,6 +404,10 @@ public final class ForbricMixinService
 		FabricServerLanguageMixinAdapter.adapt(node, this::mergedBaseNodeWithCode);
 		FabricMiningMixinAdapter.adapt(node, this::mergedBaseNodeWithCode);
 		FabricBlockBreakMixinAdapter.adapt(node, this::mergedBaseNodeWithCode);
+		// …and fabric-screen-handler-api-v1's three ServerPlayer handlers name the vanilla 1-arg openMenu overload,
+		// which NeoForge's patch turned into a delegate; the body they anchor on lives in openMenu(MenuProvider,
+		// Consumer), so the selector and @At targets move there and the Consumer argument is added to the handler.
+		FabricScreenHandlerMixinAdapter.adapt(node, this::mergedBaseNodeWithCode);
 		// …and a locals-capturing @Inject handler whose captured types are in scope at the point but not as the
 		// prefix Mixin compares against (a carrier local sits in between, or the order moved) is wrapped so the
 		// outer handler takes the real in-scope prefix and hands the inner one the values it named, in its order.
