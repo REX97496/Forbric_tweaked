@@ -408,6 +408,11 @@ public final class ForbricMixinService
 		// which NeoForge's patch turned into a delegate; the body they anchor on lives in openMenu(MenuProvider,
 		// Consumer), so the selector and @At targets move there and the Consumer argument is added to the handler.
 		FabricScreenHandlerMixinAdapter.adapt(node, this::mergedBaseNodeWithCode);
+		// …and fabric-screen-api-v1's BeforeRender/AfterRender wrapper anchors on Screen.renderWithTooltip, which the
+		// merged GameRenderer.render no longer calls — NeoForge's patch routes the screen render through
+		// ClientHooks.drawScreen(Screen, GuiGraphics, int, int, float), the same receiver+arguments the wrapper already
+		// takes, so the @At target moves there (only when the vanilla call is gone and the hook call is unique).
+		FabricScreenApiMixinAdapter.adapt(node, this::mergedBaseNodeWithCode);
 		// …and a locals-capturing @Inject handler whose captured types are in scope at the point but not as the
 		// prefix Mixin compares against (a carrier local sits in between, or the order moved) is wrapped so the
 		// outer handler takes the real in-scope prefix and hands the inner one the values it named, in its order.
