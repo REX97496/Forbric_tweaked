@@ -347,6 +347,10 @@ public final class GuestJarRemap {
 							+ (LAMBDAS_POINTED.get() == 0 ? ""
 									: ", " + LAMBDAS_POINTED.get() + " lambda selector(s) pointed at the copy this"
 											+ " base actually compiled")
+											+ (LAMBDAS_REFIT.get() == 0 ? ""
+													: ", " + LAMBDAS_REFIT.get() + " lambda selector(s) refitted to the"
+															+ " sibling whose parameters are the handler's (the base compiled another lambda into"
+															+ " that slot)")
 							+ (LAMBDAS_HOPPED.get() == 0 ? ""
 									: ", " + LAMBDAS_HOPPED.get() + " method selector(s) pointed at the synthetic"
 											+ " lambda the merged base moved the injected call into")
@@ -711,6 +715,7 @@ public final class GuestJarRemap {
 							String fixed = resolveSelector(mine, single, targets);
 							if (fixed == null) fixed = single;
 							String lambda = renumberLambda(fixed, mine, targets, annotation, seen);
+							lambda = fitLambdaShape(lambda, method, annotation, mine, targets);
 							if (Boolean.getBoolean("forbric.lambdaHop")) lambda = hopIntoLambda(lambda, mine, targets, annotation, seen);
 							if (!lambda.equals(single)) {
 								annotation.values.set(i + 1, lambda);
@@ -724,6 +729,7 @@ public final class GuestJarRemap {
 								String fixed = resolveSelector(mine, selectors.get(s), targets);
 								if (fixed == null) fixed = selectors.get(s);
 								String lambda = renumberLambda(fixed, mine, targets, annotation, seen);
+								lambda = fitLambdaShape(lambda, method, annotation, mine, targets);
 								if (Boolean.getBoolean("forbric.lambdaHop")) lambda = hopIntoLambda(lambda, mine, targets, annotation, seen);
 								if (!lambda.equals(selectors.get(s))) {
 									selectors.set(s, lambda);
@@ -963,6 +969,10 @@ public final class GuestJarRemap {
 	private static final java.util.concurrent.atomic.AtomicInteger LAMBDAS_HOPPED =
 			new java.util.concurrent.atomic.AtomicInteger();
 
+	/** How many lambda selectors were refitted to a sibling lambda whose parameters are the handler's. */
+	private static final java.util.concurrent.atomic.AtomicInteger LAMBDAS_REFIT =
+			new java.util.concurrent.atomic.AtomicInteger();
+
 	/**
 	 * Points a method selector at the synthetic lambda the merged base moved the injected call into.
 	 *
@@ -1135,6 +1145,92 @@ public final class GuestJarRemap {
 		return (owner == null ? "" : "L" + chosenOwner + ';') + chosen + (descriptor == null ? "" : descriptor);
 	}
 
+	/**
+	 * Points a lambda selector at the sibling whose parameters are the handler's.
+	 *
+	 * <p>Measured on fabric-registry-sync-v0's {@code SerializableRegistriesMixin} (Round 217): the handler
+	 * {@code filterNonSyncedEntriesAgain(Set, RegistryData, DynamicOps, BiConsumer, Registry, CallbackInfo)} was
+	 * written for vanilla's {@code lambda$packRegistry$3(Set, RegistryData, DynamicOps, BiConsumer, Registry)},
+	 * and the reference table maps {@code method_56596} to exactly that name - but the merged base compiled
+	 * NeoForge's extra lambda into slot $3 ({@code (Registry, Set, RegistryData, DynamicOps, List,
+	 * Holder$Reference)}) and moved vanilla's five-parameter lambda to $4. The name the annotation asks for
+	 * exists, so {@link #renumberLambda} leaves it alone; its shape is not the handler's, so Mixin refuses the
+	 * binding ("Invalid descriptor") and the pruner removes the injector. The handler's leading parameters
+	 * (before the callback) are the target method's arguments; when exactly one sibling of the same stem has
+	 * exactly those parameter types, that sibling is the lambda the handler was written for.
+	 */
+	private static String fitLambdaShape(String selector, org.objectweb.asm.tree.MethodNode handler,
+			org.objectweb.asm.tree.AnnotationNode annotation, Map<String, String> mine, List<String> targets) {
+		if (selector == null || handler == null || annotation == null || annotation.desc == null) return selector;
+		if (!"Lorg/spongepowered/asm/mixin/injection/Inject;".equals(annotation.desc)) return selector;
+		java.util.regex.Matcher m = LAMBDA_SELECTOR.matcher(selector);
+		if (!m.matches()) return selector;
+		List<String> wanted = targetArguments(handler);
+		if (wanted == null || wanted.isEmpty()) return selector;
+		MethodIndex index = minecraftIndex;
+		if (index == null) return selector;
+		String owner = m.group(1);
+		String stem = m.group(2);
+		String asked = stem + m.group(3);
+		String descriptor = m.group(4);
+		List<String> owners = new ArrayList<>(2);
+		if (owner != null) {
+			owners.add(owner);
+		} else {
+			for (String mixed : targets) owners.add(mapInternal(mixed.replace('.', '/')));
+		}
+		for (String candidate : owners) {
+			String actual = index.descriptorOf(candidate, asked);
+			if (actual == null) continue;
+			if (sameArguments(actual, wanted)) return selector;
+			List<String> siblings = new ArrayList<>(2);
+			for (String name : index.lambdasNamed(candidate, stem, null)) {
+				if (name.equals(asked)) continue;
+				String desc = index.descriptorOf(candidate, name);
+				if (desc != null && sameArguments(desc, wanted) && !siblings.contains(name)) siblings.add(name);
+			}
+			if (siblings.size() != 1) return selector;
+			LAMBDAS_REFIT.incrementAndGet();
+			String fit = siblings.get(0);
+			return (owner == null ? "" : "L" + candidate + ';') + fit
+					+ (descriptor == null ? "" : index.descriptorOf(candidate, fit));
+		}
+		return selector;
+	}
+	
+	/**
+	 * The parameter types a static {@code @Inject} handler takes before its callback: the target method's
+	 * arguments. Null for an instance handler or a handler with no callback parameter.
+	 */
+	private static List<String> targetArguments(org.objectweb.asm.tree.MethodNode handler) {
+		if ((handler.access & org.objectweb.asm.Opcodes.ACC_STATIC) == 0) return null;
+		org.objectweb.asm.Type[] args = org.objectweb.asm.Type.getArgumentTypes(handler.desc);
+		int cut = -1;
+		for (int i = 0; i < args.length; i++) {
+			if (args[i].getSort() != org.objectweb.asm.Type.OBJECT) continue;
+			String name = args[i].getInternalName();
+			if (name.equals("org/spongepowered/asm/mixin/injection/callback/CallbackInfo")
+					|| name.equals("org/spongepowered/asm/mixin/injection/callback/CallbackInfoReturnable")) {
+				cut = i;
+				break;
+			}
+		}
+		if (cut < 0) return null;
+		List<String> wanted = new ArrayList<>(cut);
+		for (int i = 0; i < cut; i++) wanted.add(args[i].getDescriptor());
+		return wanted;
+	}
+	
+	/** Whether a method descriptor takes exactly these argument types. */
+	private static boolean sameArguments(String descriptor, List<String> wanted) {
+		org.objectweb.asm.Type[] args = org.objectweb.asm.Type.getArgumentTypes(descriptor);
+		if (args.length != wanted.size()) return false;
+		for (int i = 0; i < args.length; i++) {
+			if (!args[i].getDescriptor().equals(wanted.get(i))) return false;
+		}
+		return true;
+	}
+	
 	/** Every {@code @At} target of this annotation, in the base's spelling, for the tie-break above. */
 	private static List<String> atAnswers(org.objectweb.asm.tree.AnnotationNode annotation, Map<String, String> mine,
 			java.util.Set<String> seen) {
