@@ -324,6 +324,9 @@ public final class GuestJarRemap {
 							+ (LAMBDAS_POINTED.get() == 0 ? ""
 									: ", " + LAMBDAS_POINTED.get() + " lambda selector(s) pointed at the copy this"
 											+ " base actually compiled")
+							+ (LAMBDAS_HOPPED.get() == 0 ? ""
+									: ", " + LAMBDAS_HOPPED.get() + " method selector(s) pointed at the synthetic"
+											+ " lambda the merged base moved the injected call into")
 							+ (AT_CLASSES_MAPPED.get() == 0 ? ""
 									: ", " + AT_CLASSES_MAPPED.get() + " @At selector(s) had a class name moved to"
 											+ " the name this base declares (owner and descriptor types only, never a"
@@ -684,6 +687,7 @@ public final class GuestJarRemap {
 							String fixed = resolveSelector(mine, single, targets);
 							if (fixed == null) fixed = single;
 							String lambda = renumberLambda(fixed, mine, targets, annotation, seen);
+							if (Boolean.getBoolean("forbric.lambdaHop")) lambda = hopIntoLambda(lambda, mine, targets, annotation, seen);
 							if (!lambda.equals(single)) {
 								annotation.values.set(i + 1, lambda);
 								changed = true;
@@ -696,6 +700,7 @@ public final class GuestJarRemap {
 								String fixed = resolveSelector(mine, selectors.get(s), targets);
 								if (fixed == null) fixed = selectors.get(s);
 								String lambda = renumberLambda(fixed, mine, targets, annotation, seen);
+								if (Boolean.getBoolean("forbric.lambdaHop")) lambda = hopIntoLambda(lambda, mine, targets, annotation, seen);
 								if (!lambda.equals(selectors.get(s))) {
 									selectors.set(s, lambda);
 									changed = true;
@@ -929,6 +934,103 @@ public final class GuestJarRemap {
 
 	private static final java.util.concurrent.atomic.AtomicInteger LAMBDAS_POINTED =
 			new java.util.concurrent.atomic.AtomicInteger();
+
+	/** How many method selectors were pointed at the synthetic lambda the merged base moved the call into. */
+	private static final java.util.concurrent.atomic.AtomicInteger LAMBDAS_HOPPED =
+			new java.util.concurrent.atomic.AtomicInteger();
+
+	/**
+	 * Points a method selector at the synthetic lambda the merged base moved the injected call into.
+	 *
+	 * <p>Measured on fabric-entity-events-v1's {@code ServerPlayerEntityMixin}: the four sleep handlers name
+	 * {@code method = "startSleepInBed(...)"} with an {@code @At(INVOKE)} on {@code Level.isDay()},
+	 * {@code BlockState.getValue(...)} and {@code ServerPlayer.setRespawnPosition(...)}. The unpatched vanilla class
+	 * (native-reference/{FABRIC}/…/ServerPlayer.class) makes all three calls directly in {@code startSleepInBed} —
+	 * NeoForge's patch wraps that block in a lambda, so on the merged base the calls sit in
+	 * {@code lambda$startSleepInBed$13} and the handler can never attach to the outer method (Mixin does not search
+	 * lambda bodies: its Injector has no lambda handling at all).
+	 *
+	 * <p>What this does: only when the named method does NOT make a call the annotation's {@code @At} names, and
+	 * exactly one {@code lambda$<name>$N} of the same class makes every one of the missing calls, the selector is
+	 * rewritten to that lambda with the lambda's real descriptor. If the method itself makes the calls, if no lambda
+	 * holds all of them, or if two lambdas do, the selector is left exactly as authored.
+	 *
+	 * <p>Measured Round 212 and kept OUT of the default path: one boot with it on hopped a single selector and it was
+	 * a {@code @WrapOperation} (fabric-item-api-v1's RegistryLoaderMixin {@code enchantmentKey} on
+	 * {@code net.minecraft.resources.RegistryDataLoader}), which MixinExtras rejected with "operation wrapper method
+	 * ... has an invalid signature. Found unexpected argument type com.mojang.serialization.Decoder at index 6,
+	 * expected net.minecraft.resources.Resource..." — a handler's parameter list is validated against the injectee's
+	 * descriptor, so pointing the method selector at a lambda whose arguments differ (ServerPlayer.sleep lambdas take
+	 * only {@code ServerPlayer} where {@code startSleepInBed} takes {@code BlockPos}) cannot attach either. It buys
+	 * nothing: entity-events handlers stayed at 7, item-api went 10 → 9 by converting a non-attach into a whole-mixin
+	 * failure. Hence {@code -Dforbric.lambdaHop=true} to opt in; default off.
+	 */
+	private static String hopIntoLambda(String selector, Map<String, String> mine, List<String> targets,
+			org.objectweb.asm.tree.AnnotationNode annotation, java.util.Set<String> seen) {
+		MethodIndex index = minecraftIndex;
+		if (index == null || selector == null || selector.indexOf("lambda$") >= 0) return selector;
+		int paren = selector.indexOf('(');
+		if (paren < 0) return selector;
+		String spelledOwner = null;
+		String name = selector.substring(0, paren);
+		if (name.indexOf(';') > 0) {
+			spelledOwner = name.substring(1, name.indexOf(';'));
+			name = name.substring(name.indexOf(';') + 1);
+		}
+		String descriptor = selector.substring(paren);
+		List<String> answers = atAnswers(annotation, mine, seen);
+		if (answers.isEmpty()) return selector;
+		List<String> owners = new ArrayList<>(2);
+		if (spelledOwner != null) {
+			owners.add(spelledOwner);
+		} else {
+			for (String mixed : targets) owners.add(mapInternal(mixed.replace('.', '/')));
+		}
+		for (String owner : owners) {
+			if (owner == null || !index.hasMethod(owner, name, descriptor)) continue;
+			List<String> missing = new ArrayList<>(2);
+			for (String at : answers) {
+				String[] split = splitAtTarget(at);
+				if (split == null) continue;
+				if (index.methodCalls(owner, name, descriptor, split[0], split[1], split[2]) != 0) {
+					missing.add(at);
+				}
+			}
+			// The method itself makes every call the points name: nothing was moved, leave it alone.
+			if (missing.isEmpty()) return selector;
+			List<String> lambdas = index.lambdasNamed(owner, "lambda$" + name + "$", null);
+			List<String> holdsAll = new ArrayList<>(2);
+			for (String lambda : lambdas) {
+				boolean holds = true;
+				for (String at : missing) {
+					String[] split = splitAtTarget(at);
+					if (split == null || index.methodCalls(owner, lambda, null, split[0], split[1], split[2]) != 0) {
+						holds = false;
+						break;
+					}
+				}
+				if (holds) holdsAll.add(lambda);
+			}
+			if (holdsAll.size() != 1) continue;
+			String lambda = holdsAll.get(0);
+			String lambdaDescriptor = index.descriptorOf(owner, lambda);
+			if (lambdaDescriptor == null) continue;
+			LAMBDAS_HOPPED.incrementAndGet();
+			return (spelledOwner == null ? "" : "L" + spelledOwner + ';') + lambda + lambdaDescriptor;
+		}
+		return selector;
+	}
+
+	/** Splits an @At answer {@code Lowner;name(desc)ret} into owner, name, (desc)ret; null when it is not a call. */
+	private static String[] splitAtTarget(String at) {
+		int semicolon = at.indexOf(';');
+		if (semicolon <= 0) return null;
+		String owner = at.substring(1, semicolon);
+		String rest = at.substring(semicolon + 1);
+		int paren = rest.indexOf('(');
+		if (paren < 0) return null;
+		return new String[] { owner, rest.substring(0, paren), rest.substring(paren) };
+	}
 
 	/**
 	 * Points a {@code lambda$<enclosing>$<ordinal>} selector at the copy this base actually compiled.
@@ -2596,6 +2698,14 @@ public final class GuestJarRemap {
 			for (MethodNode method : node.methods)
 				if (method.name.equals(name) && (descriptor == null || method.desc.equals(descriptor))) return true;
 			return false;
+		}
+
+		/** The descriptor of the first method of that name the type declares, or null. */
+		private String descriptorOf(String internalOwner, String name) {
+			ClassNode node = codeOf(internalOwner);
+			if (node == null) return null;
+			for (MethodNode method : node.methods) if (method.name.equals(name)) return method.desc;
+			return null;
 		}
 
 		/** Whether the body of a method with that name (any shape when the descriptor is null) makes that call. */
