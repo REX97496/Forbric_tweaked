@@ -400,6 +400,10 @@ public final class ForbricMixinService
 		FabricServerLanguageMixinAdapter.adapt(node, this::mergedBaseNodeWithCode);
 		FabricMiningMixinAdapter.adapt(node, this::mergedBaseNodeWithCode);
 		FabricBlockBreakMixinAdapter.adapt(node, this::mergedBaseNodeWithCode);
+		// …and a locals-capturing @Inject handler whose captured types are in scope at the point but not as the
+		// prefix Mixin compares against (a carrier local sits in between, or the order moved) is wrapped so the
+		// outer handler takes the real in-scope prefix and hands the inner one the values it named, in its order.
+		MixinCapturedLocalsShim.adapt(node, this::mergedBaseNodeWithCode);
 		FabricClientMixinAnchors.adapt(node, this::mergedBaseNodeWithCode);
 		FabricSoundMixinAdapter.adapt(node, this::mergedBaseNodeWithCode);
 		MixinSpriteLoaderCallbackAdapter.adapt(node, this::mergedBaseNodeWithCode);
@@ -851,6 +855,19 @@ public final class ForbricMixinService
 	 * anonymous class, the second to follow the target a mixin's own refmap redirects it to — so read them from the
 	 * jar the loader says serves them.
 	 */
+	/**
+	 * The jar the loader finds {@code mixinInternal + ".class"} in, so a pass at mixin-apply time can read that
+	 * guest's own refmap rows. Null when the loader does not see the class as a jar entry.
+	 */
+	static java.nio.file.Path jarOfMixinClass(String mixinInternal) {
+		try {
+			java.net.URL url = loader().findResource(mixinInternal + ".class");
+			return url == null ? null : NativeAbsentTargets.servingJar(url);
+		} catch (RuntimeException unavailable) {
+			return null;
+		}
+	}
+
 	private static byte[] readFromServingJar(String resourcePath) {
 		String entry = resourcePath.startsWith("/") ? resourcePath.substring(1) : resourcePath;
 		java.net.URL url = loader().findResource(entry);

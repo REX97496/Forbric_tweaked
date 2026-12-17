@@ -247,6 +247,28 @@ public final class GuestJarRemap {
 	private static final java.util.concurrent.atomic.AtomicInteger AT_NO_ANSWER =
 			new java.util.concurrent.atomic.AtomicInteger();
 
+	/**
+	 * The directory this boot rewrote the guest jars into, for the passes that read a guest's own refmap back after
+	 * the rewrite: the refmap rows in the rewritten jar are the only map from the selector a mixin authored (Yarn
+	 * spelling) to the member the merged base declares.
+	 */
+	private static volatile Path remappedCacheDir;
+
+	/** Where the rewritten guest jars live, or null before {@link #remapAll} has run. */
+	public static Path remappedCacheDir() {
+		return remappedCacheDir;
+	}
+
+	/**
+	 * The {@code mappings} of one refmap text, as mixin class to authored selector to the selector it stands for.
+	 *
+	 * <p>Public so a pass that meets a Yarn-spelled {@code @At} at mixin-apply time can ask the same refmap rows the
+	 * rewrite pass used, without re-implementing the parser.
+	 */
+	public static Map<String, Map<String, String>> refmapSelectors(String refmapText) {
+		return readMixinSelectors(refmapText);
+	}
+
 	private GuestJarRemap() {
 	}
 
@@ -269,6 +291,7 @@ public final class GuestJarRemap {
 	 * {@code ByteBufCodecs} repeats the shape one lambda along.
 	 */
 	public static List<Path> remapAll(List<Path> jars, Path cacheDir, List<Path> minecraftJars) {
+		remappedCacheDir = cacheDir;
 		minecraftIndex = minecraftJars == null || minecraftJars.isEmpty() ? null : new MethodIndex(minecraftJars);
 		if (Boolean.getBoolean("forbric." + SWITCH + ".off")) return jars;
 		if (jars.isEmpty()) return jars;
@@ -372,6 +395,7 @@ public final class GuestJarRemap {
 	 * {@code resourcePacks}.
 	 */
 	public static List<Path> remapUnder(List<Path> jars, Path under, Path cacheDir, List<Path> minecraftJars) {
+		remappedCacheDir = cacheDir;
 		if (minecraftJars != null && !minecraftJars.isEmpty()) minecraftIndex = new MethodIndex(minecraftJars);
 		if (jars.isEmpty()) return jars;
 		List<Path> out = new ArrayList<>(jars.size());
