@@ -256,7 +256,7 @@ public final class MixinCapturedLocalsShim {
 	/** Refmap answers per mixin class, read once from the guest jar that serves it. */
 	private static final Map<String, Map<String, String>> REFMAP_ANSWERS = new java.util.concurrent.ConcurrentHashMap<>();
 
-	private static String refmapAnswer(String mixinName, String selector) {
+	static String refmapAnswer(String mixinName, String selector) {
 		Map<String, String> answers = REFMAP_ANSWERS.computeIfAbsent(mixinName, MixinCapturedLocalsShim::readAnswers);
 		return answers.get(selector);
 	}

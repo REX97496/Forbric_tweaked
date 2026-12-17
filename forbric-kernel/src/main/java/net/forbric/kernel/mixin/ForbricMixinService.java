@@ -344,6 +344,10 @@ public final class ForbricMixinService
 		// …and an injection point on a call the kernel relocated out of its method (MinecraftForge's ItemStack.useOn)
 		// selects the one-call relay that now makes it.
 		MixinRelocatedCall.adapt(node, this::mergedBaseNodeWithCode);
+		// …and an injection point on a call the surviving carrier replaced with a same-shaped call under another
+		// name (NeoForge's ShaderInstance reads its id with ResourceLocation.parse where vanilla called
+		// ResourceLocation.withDefaultNamespace) names the carrier's call, proved from its own code.
+		MixinRenamedCall.adapt(node, this::mergedBaseNodeWithCode);
 		// …and any structurally proven @WrapOperation whose call the carrier reordered or widened is wrapped, so it binds
 		// to the merged call and its handler still receives the arguments it was written for (never a @Redirect: it
 		// would replace the carrier's call).
