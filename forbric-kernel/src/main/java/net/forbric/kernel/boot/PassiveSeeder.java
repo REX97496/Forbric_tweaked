@@ -1573,12 +1573,22 @@ public final class PassiveSeeder {
 			boolean indexed) {
 		try {
 			Class<?> modFileCls = Class.forName(ForeignType.MOD_FILE.binary(Ecosystem.NEOFORGE), false, gameLoader);
-			Class<?> contentsCls = Class.forName("net.neoforged.fml.jarcontents.JarContents", false, gameLoader);
 			Class<?> typeCls = Class.forName(ForeignType.MOD_FILE_TYPE.binary(Ecosystem.NEOFORGE), false, gameLoader);
+			// 1.21.1's ModFile keeps its jar as a cpw.mods.jarhandling.SecureJar field; the newer line replaced that
+			// field with net.neoforged.fml.jarcontents.JarContents contents + an id. Asking for JarContents here threw
+			// ClassNotFoundException on 1.21.1 and left every seeded ModFileInfo.file null (63 warnings a boot).
+			boolean secureJarShape = declaredField(modFileCls, "jar") != null;
 
 			Object modFile = allocate(gameLoader, modFileCls);
-			setInstanceField(modFileCls, "contents", modFile, lazyContents(gameLoader, contentsCls, jar));
-			setInstanceField(modFileCls, "id", modFile, id);
+			if (secureJarShape) {
+				Class<?> secureJarCls = Class.forName("cpw.mods.jarhandling.SecureJar", false, gameLoader);
+				setInstanceField(modFileCls, "jar", modFile, lazySecureJar(gameLoader, secureJarCls, jar));
+				setOptionalInstanceField(modFileCls, "coreMods", modFile, List.of());
+			} else {
+				Class<?> contentsCls = Class.forName("net.neoforged.fml.jarcontents.JarContents", false, gameLoader);
+				setInstanceField(modFileCls, "contents", modFile, lazyContents(gameLoader, contentsCls, jar));
+				setInstanceField(modFileCls, "id", modFile, id);
+			}
 			setInstanceField(modFileCls, "jarVersion", modFile, version);
 			setInstanceField(modFileCls, "modFileType", modFile, Enum.valueOf(typeCls.asSubclass(Enum.class), "MOD"));
 			setInstanceField(modFileCls, "modFileInfo", modFile, fileInfo);
@@ -1665,6 +1675,50 @@ public final class PassiveSeeder {
 				throw new IllegalStateException("could not build an empty " + empty, e);
 			}
 		});
+	}
+
+	/**
+	 * 1.21.1's {@code cpw.mods.jarhandling.SecureJar} for {@code jar}: {@code getPrimaryPath()} answers at once,
+	 * and every other call opens {@code SecureJar.from(Path...)} once and asks it — so seeding still performs no
+	 * I/O and opens no jar handle until a mod actually reads its own files through the loading list.
+	 */
+	static Object lazySecureJar(ClassLoader gameLoader, Class<?> secureJarCls, Path jar) throws ReflectiveOperationException {
+		Path path = jar.toAbsolutePath();
+		Method from = secureJarCls.getMethod("from", Path[].class);
+		Object[] opened = {null};
+		InvocationHandler handler = (proxy, method, args) -> {
+			switch (method.getName()) {
+				case "getPrimaryPath" -> { if (method.getParameterCount() == 0) return path; }
+				case "toString" -> { if (method.getParameterCount() == 0) return "SecureJar(" + path + ", opened on first read)"; }
+				case "hashCode" -> { if (method.getParameterCount() == 0) return System.identityHashCode(proxy); }
+				case "equals" -> { if (method.getParameterCount() == 1) return proxy == args[0]; }
+				default -> { }
+			}
+			Object target;
+			synchronized (opened) {
+				if (opened[0] == null) {
+					try { opened[0] = from.invoke(null, (Object) new Path[] { path }); }
+					catch (java.lang.reflect.InvocationTargetException unreadable) {
+						ForbricLog.warn("[Forbric/Seed] could not open %s as a SecureJar for its mod's own file reads (%s)",
+								path.getFileName(), String.valueOf(unreadable.getCause()));
+						throw new IllegalStateException("could not open " + path + " as a SecureJar", unreadable.getCause());
+					}
+				}
+				target = opened[0];
+			}
+			try { return method.invoke(target, args); }
+			catch (java.lang.reflect.InvocationTargetException thrown) { throw thrown.getCause(); }
+		};
+		return Proxy.newProxyInstance(gameLoader, new Class<?>[] {secureJarCls}, handler);
+	}
+
+	/** The declared field {@code name} on {@code owner}, or null when this line's class does not have it. */
+	private static Field declaredField(Class<?> owner, String name) {
+		for (Class<?> c = owner; c != null && c != Object.class; c = c.getSuperclass()) {
+			try { return c.getDeclaredField(name); }
+			catch (NoSuchFieldException absent) { /* keep walking */ }
+		}
+		return null;
 	}
 
 	/**
