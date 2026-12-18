@@ -912,6 +912,26 @@ public final class ForbricClassLoader extends URLClassLoader {
 	}
 
 	/**
+	 * Deduplicates resource URLs that reach this loader twice: once from the parent class loader (the JVM's
+	 * application classpath already contains the Minecraft libraries) and once from this loader's own URL list
+	 * (the same libraries are owned so mods may mix into them). OSHI reads {@code oshi.properties} through the
+	 * thread context loader with {@code getResources}, so the duplicate entries made it warn that there was more
+	 * than one copy on the classpath. Only identical URL spellings are collapsed; resources from distinct jars
+	 * stay distinct.
+	 */
+	@Override
+	public java.util.Enumeration<URL> getResources(String name) throws IOException {
+		java.util.Set<String> seen = new java.util.HashSet<>();
+		java.util.List<URL> distinct = new java.util.ArrayList<>();
+		java.util.Enumeration<URL> all = super.getResources(name);
+		while (all.hasMoreElements()) {
+			URL resource = all.nextElement();
+			if (seen.add(resource.toString())) distinct.add(resource);
+		}
+		return java.util.Collections.enumeration(distinct);
+	}
+
+	/**
 	 * A universal jar's services file lists one provider per loader and counts on the foreign ones failing to link;
 	 * here they all link, so the file is narrowed to what the jar's arbitrated loader could use. See
 	 * {@link UniversalJarServices}.
