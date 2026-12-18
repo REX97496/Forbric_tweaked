@@ -8,6 +8,7 @@ import java.util.Set;
 import java.util.function.Function;
 
 import net.forbric.kernel.util.ForbricLog;
+import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.AnnotationNode;
 import org.objectweb.asm.tree.ClassNode;
@@ -36,13 +37,22 @@ import org.objectweb.asm.tree.MethodNode;
  * is not touched — same owner, same descriptor, same return type, so a {@code @WrapOperation} handler still receives
  * the one argument it was written for.
  *
- * <p>An anchor in a constructor is left as written. A {@code @WrapOperation} there is not verifiable: the wrapper
- * hands {@code this} to MixinExtras' call site before the constructor has run its super call. Measured on 1.21.1 with
- * {@code modifyId} moved onto {@code ResourceLocation.parse} in {@code ShaderInstance.<init>(ResourceProvider, String,
- * VertexFormat)}: {@code java.lang.VerifyError: Bad type on operand stack … @13: invokespecial … Type uninitializedThis
+ * <p>An anchor in a constructor is only moved when the carrier's call comes after the super/this constructor call.
+ * Before that call the wrapper cannot be verified: it hands {@code this} to MixinExtras' call site while the JVM still
+ * holds {@code uninitializedThis}. Measured on 1.21.1 with {@code modifyId} moved onto {@code ResourceLocation.parse}
+ * in {@code ShaderInstance.<init>(ResourceProvider, String, VertexFormat)} (that call is at offset 3, the super call
+ * at 7): {@code java.lang.VerifyError: Bad type on operand stack … @13: invokespecial … Type uninitializedThis
  * (current frame, stack[2]) is not assignable to 'net/minecraft/client/renderer/ShaderInstance'} and the game crashed
- * while initialising (crash-2026-12-18_06.38.59-client.txt). {@code allowNoneMinecraftId}, anchored in the static
- * {@code ShaderInstance.getOrCreate}, is the one that moves.
+ * while initialising (crash-2026-12-18_06.38.59-client.txt). So {@code modifyId} stays as written and
+ * {@code allowNoneMinecraftId} in {@code ShaderInstance.getOrCreate} is the one that moves. A constructor anchor
+ * that does sit after the super call is allowed (see {@link #ctorCallIsWrappable}), but no anchor on this base
+ * qualifies yet: {@code fabric-object-builder-api-v1}'s {@code client.HangingSignEditScreenMixin.init} wraps
+ * {@code Identifier.ofVanilla(String)} in {@code HangingSignEditScreen.<init>(SignBlockEntity, boolean, boolean)},
+ * and the merged constructor makes two calls of that shape — {@code ResourceLocation.parse(String)} at offset 25 and
+ * {@code ResourceLocation.withPrefix(String)} at offset 30 — so the one-call proof declines. Pointing the anchor at
+ * {@code parse} would also double the prefix for a namespaced wood type: the merged code is
+ * {@code parse(woodType.name() + ".png").withPrefix("textures/gui/hanging_signs/")}, which already builds the id
+ * the Fabric mixin exists to build.
  */
 public final class MixinRenamedCall {
 	/** {@code off} leaves every anchor as written. */
@@ -80,15 +90,17 @@ public final class MixinRenamedCall {
 		if (selectors == null || selectors.isEmpty()) return null;
 
 		List<MethodNode> hosts = new ArrayList<>();
+		List<ClassNode> hostOwners = new ArrayList<>();
 		for (String targetName : MixinFit.mixinTargets(mixin)) {
 			ClassNode target = targetsWithCode.apply(targetName);
 			if (target == null || target.methods == null) continue;
 			for (MethodNode method : target.methods) {
 				if (!selected(method, selectors) || hosts.contains(method)) continue;
-				// A constructor call site cannot carry a wrapper: `this` is uninitializedThis until the super call
-				// returns, and the JVM refuses to pass it to the wrapper (VerifyError, measured; see class javadoc).
-				if ("<init>".equals(method.name) || "<clinit>".equals(method.name)) return null;
+				// A static initializer never has a `this` to hand a wrapper; a constructor may, but only after its
+				// super/this call has run (see class javadoc; the candidate check below enforces the offset).
+				if ("<clinit>".equals(method.name)) return null;
 				hosts.add(method);
+				hostOwners.add(target);
 			}
 		}
 		if (hosts.isEmpty()) return null;
@@ -107,7 +119,15 @@ public final class MixinRenamedCall {
 		}
 
 		String replacement = null;
-		for (MethodNode host : hosts) {
+		for (int h = 0; h < hosts.size(); h++) {
+			MethodNode host = hosts.get(h);
+			ClassNode owner = hostOwners.get(h);
+			boolean isCtor = "<init>".equals(host.name);
+			if (isCtor && !ctorCallIsWrappable(host, owner, member)) {
+				// `this` is still uninitializedThis at every same-shaped call in this constructor: a wrapper would
+				// fail verification (VerifyError, measured; see class javadoc).
+				return null;
+			}
 			Set<String> same = new LinkedHashSet<>();
 			for (AbstractInsnNode insn : host.instructions.toArray()) {
 				if (!(insn instanceof MethodInsnNode call)) continue;
@@ -125,6 +145,30 @@ public final class MixinRenamedCall {
 				+ " took its place in %s", mixin.name.replace('/', '.'), handler.name, spelled, replacement,
 				hosts.stream().map(h -> h.name + h.desc).distinct().toList());
 		return replacement;
+	}
+
+	/**
+	 * Whether a constructor's same-shaped calls all come after its super/this constructor call, so a wrapper there
+	 * would legally hand {@code this} (initialized) to the handler. A same-shaped call before the super call refuses
+	 * the move: the wrapper would see {@code uninitializedThis}.
+	 */
+	private static boolean ctorCallIsWrappable(MethodNode ctor, ClassNode owner, Member member) {
+		boolean initialized = false;
+		boolean found = false;
+		for (AbstractInsnNode insn : ctor.instructions.toArray()) {
+			if (!(insn instanceof MethodInsnNode call)) continue;
+			if (!initialized) {
+				if (call.getOpcode() == Opcodes.INVOKESPECIAL && "<init>".equals(call.name)
+						&& (call.owner.equals(owner.name) || call.owner.equals(owner.superName))) {
+					initialized = true;
+				} else if (call.owner.equals(member.owner()) && call.desc.equals(member.desc())) {
+					return false;
+				}
+				continue;
+			}
+			if (call.owner.equals(member.owner()) && call.desc.equals(member.desc())) found = true;
+		}
+		return found;
 	}
 
 	/** Whether any selected host makes the call {@code member} names. */
