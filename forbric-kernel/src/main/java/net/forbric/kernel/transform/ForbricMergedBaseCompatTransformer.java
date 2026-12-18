@@ -907,7 +907,7 @@ public final class ForbricMergedBaseCompatTransformer implements ClassTransforme
 				new MethodInsnNode(Opcodes.INVOKESTATIC, BOOTSTRAP, "wrapStreams", "()V", false));
 		bootStrap.maxStack = Math.max(bootStrap.maxStack, 2);
 
-		ForbricLog.warn("[Forbric/MergedBaseCompat] Bootstrap now wraps System.out/System.err into log4j again "
+		ForbricLog.info("[Forbric/MergedBaseCompat] Bootstrap now wraps System.out/System.err into log4j again "
 				+ "— NeoForge's patch spends vanilla's wrapStreams() slot on GameData.vanillaSnapshot() and the "
 				+ "merge kept only that half, so every line a mod PRINTED rather than logged was absent from the "
 				+ "log entirely (a mod's own debug mode produced a log with nothing in it). Both calls now run");
@@ -1198,7 +1198,7 @@ public final class ForbricMergedBaseCompatTransformer implements ClassTransforme
 		factory.maxStack = 2;
 		factory.maxLocals = 0;
 		node.methods.add(factory);
-		ForbricLog.warn("[Forbric/MergedBaseCompat] CompoundTag.builder() — 1 method added: genuine Forge's body news "
+		ForbricLog.info("[Forbric/MergedBaseCompat] CompoundTag.builder() — 1 method added: genuine Forge's body news "
 				+ "CompoundTag$1, an anonymous class the merge could not carry (the merged CompoundTag$1 is a different "
 				+ "class), so the body emitted is INBTBuilder.nbt()'s own; IForgeBlockPos.toCompoundTag() and "
 				+ "ForgeHooks.createEmptyStructure link again");
@@ -3200,7 +3200,7 @@ public final class ForbricMergedBaseCompatTransformer implements ClassTransforme
 				method.instructions.remove(registry);
 				method.instructions.remove(call);
 				changed = true;
-				ForbricLog.warn("[" + node.name + "] getColor looked its handler up as a Holder.Reference through "
+				ForbricLog.info("[" + node.name + "] getColor looked its handler up as a Holder.Reference through "
 						+ FORGE_REGISTRIES_CLASS + " while register stores it under the block or item itself, so every "
 						+ "tint missed and every tinted sprite drew its raw greyscale texture; the delegate step is "
 						+ "gone and the lookup now uses the key the map is written with");
@@ -4097,7 +4097,7 @@ public final class ForbricMergedBaseCompatTransformer implements ClassTransforme
 					replacement = declared.name;
 				}
 				if (candidates != 1) continue;
-				ForbricLog.warn("[" + node.name + "] " + method.name + method.desc + " reads " + field.name
+				ForbricLog.info("[" + node.name + "] " + method.name + method.desc + " reads " + field.name
 						+ ":" + field.desc + ", which the class does not declare; the one declared field of that "
 						+ "exact type is " + replacement + ", so it reads that instead");
 				field.name = replacement;
@@ -4178,7 +4178,7 @@ public final class ForbricMergedBaseCompatTransformer implements ClassTransforme
 			}
 		}
 		if (changed) {
-			ForbricLog.warn("[" + node.name + "] value() hands back an Optional the merge left in the value field, so "
+			ForbricLog.info("[" + node.name + "] value() hands back an Optional the merge left in the value field, so "
 					+ "it now hands back the value itself — a cast inside a comparator or a lambda has no call site "
 					+ "for the other repair to reach");
 		}
