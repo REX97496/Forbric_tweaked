@@ -1159,10 +1159,14 @@ public final class ForbricMixinService
 		// unattached handlers (52 across 19 mods -> 57 across 21) while landing 4 more declared repairs (131 -> 135).
 		// A player who wants the old behaviour back can still ask for it:
 		// -Dforbric.suppressMixins=fabric-data-attachment-api-v1.mixins.json:*,fabric-data-attachment-api-v1.client.mixins.json:*
-		m.put("fabric-lifecycle-events-v1.mixins.json",
-				"ServerWorldMixin/ChunkHolderMixin apply only partially, so ServerLevel never received its"
-						+ " LoadedChunksCache and the first chunk load threw ClassCastException");
-		m.put("fabric-lifecycle-events-v1.client.mixins.json", "client half of the same contract");
+		// fabric-lifecycle-events-v1 and its client half were turned off here because "ServerWorldMixin/ChunkHolderMixin
+		// apply only partially, so ServerLevel never received its LoadedChunksCache and the first chunk load threw
+		// ClassCastException". Re-measured on Round 248 and no longer off: WorldMixin now targets Level and implements
+		// LoadedChunksCache there, the configs are served by default, a cold boot enters the world (joined, 1000+ ticks,
+		// mean 49.9ms/tick) and shuts down cleanly with no ClassCastException. The anchors that still do not bind are
+		// reported as partial (fabric-lifecycle-events-v1=1 unattached handler across 18 mixins), not fatal; a player who
+		// wants the old behaviour back can ask for it:
+		// -Dforbric.suppressMixins=fabric-lifecycle-events-v1.mixins.json:*,fabric-lifecycle-events-v1.client.mixins.json:*
 		m.put("fabric-biome-api-v1.mixins.json",
 				"the biome sources keep a hook whose backing field is never assigned, and opening a world then"
 				+ " died with NullPointerException in TheEndBiomeSource.fabric_modifyBiomeSet (overrides null)");
