@@ -22,6 +22,8 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import net.forbric.api.CompatibilityFinding;
@@ -56,7 +58,17 @@ public final class KernelLoadReport {
 	/** Whether anything was ever reported — the "every mod finished loading" line is said once, and only then. */
 	private static final AtomicBoolean reported = new AtomicBoolean();
 	private static final AtomicBoolean hooked = new AtomicBoolean();
+	/** Log lines already said this boot: later writes may change the file's notes without repeating the same notice. */
+	private static final Set<String> SAID = ConcurrentHashMap.newKeySet();
 	private static final java.util.concurrent.atomic.AtomicInteger writes = new java.util.concurrent.atomic.AtomicInteger();
+
+	private static void infoOnce(String message) {
+		if (SAID.add(message)) ForbricLog.info("%s", message);
+	}
+
+	private static void warnOnce(String message) {
+		if (SAID.add(message)) ForbricLog.warn("%s", message);
+	}
 
 	private KernelLoadReport() {
 	}
@@ -160,7 +172,7 @@ public final class KernelLoadReport {
 				if (rendered.equals(lastRendered)) return;
 				if (lastRendered != null && !rewriteEnabled()) return;
 				if (!disabled.isEmpty()) {
-					ForbricLog.info("[Forbric/Load] %s — details in .forbric-kernel/%s", switchedOffLine(false, disabled), FILE);
+					infoOnce(String.format("[Forbric/Load] %s — details in .forbric-kernel/%s", switchedOffLine(false, disabled), FILE));
 				}
 				// Two sentences, because the two statuses are different claims. FAILED means the container was
 			// withdrawn — the mod genuinely did not finish loading. DEGRADED means the mod IS running with a
@@ -175,18 +187,18 @@ public final class KernelLoadReport {
 				(e.status() == ModCatalog.Status.FAILED ? failedIds : partialIds).add(e.modId());
 			}
 			if (!failedIds.isEmpty()) {
-				ForbricLog.warn("[Forbric/Load] %d mod(s) did not finish loading: %s — details in .forbric-kernel/%s",
-						failedIds.size(), String.join(", ", failedIds), FILE);
+				warnOnce(String.format("[Forbric/Load] %d mod(s) did not finish loading: %s — details in .forbric-kernel/%s",
+						failedIds.size(), String.join(", ", failedIds), FILE));
 			}
 			if (!partialIds.isEmpty()) {
-				ForbricLog.warn("[Forbric/Load] %d mod(s) are running with part of themselves left out: %s — "
-						+ "details in .forbric-kernel/%s", partialIds.size(), String.join(", ", partialIds), FILE);
+				warnOnce(String.format("[Forbric/Load] %d mod(s) are running with part of themselves left out: %s — "
+						+ "details in .forbric-kernel/%s", partialIds.size(), String.join(", ", partialIds), FILE));
 			}
 				if (!unattributed.isEmpty()) {
 					List<String> keys = new ArrayList<>();
 					for (CompatibilityFinding f : unattributed) keys.add(f.key());
-					ForbricLog.warn("[Forbric/Load] %d confirmed compatibility finding(s) belong to no installed mod: %s — "
-							+ "details in .forbric-kernel/%s", unattributed.size(), String.join(", ", keys), FILE);
+					warnOnce(String.format("[Forbric/Load] %d confirmed compatibility finding(s) belong to no installed mod: %s — "
+							+ "details in .forbric-kernel/%s", unattributed.size(), String.join(", ", keys), FILE));
 				}
 				// Only a failure takes the success line away; a file naming switched-off jars alone does not.
 				if (!clean) reported.set(true);
@@ -235,6 +247,7 @@ public final class KernelLoadReport {
 	static void reset() {
 		synchronized (KernelLoadReport.class) {
 			lastRendered = null;
+			SAID.clear();
 			reported.set(false);
 			writes.set(0);
 		}

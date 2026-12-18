@@ -368,6 +368,26 @@ class KernelLoadReportTest {
 
 
 	@Test
+	void theSamePartialModsAreAnnouncedOnceWhileTheReportStillFollowsTheLedger(
+			@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+		java.nio.file.Path file = dir.resolve("load-report.txt");
+		ModCatalog.publish(List.of(entry("alpha"), entry("beta")));
+		ModCatalog.mark("alpha", ModCatalog.Status.DEGRADED, "its mixin AlphaMixin failed to apply");
+		String first = capture(() -> KernelLoadReport.writeTo(file));
+		assertTrue(first.contains("1 mod(s) are running with part of themselves left out: alpha"), first);
+
+		net.forbric.api.CompatibilityFindings.record(new net.forbric.api.CompatibilityFinding(
+				"mixin:beta.mixins.json:beta.mixin.BetaMixin", "beta", "Mixin beta.mixin.BetaMixin", "mixin:beta.mixins.json",
+				net.forbric.api.CompatibilityFinding.Confidence.SUSPECTED, true, "1/2 anchors resolve", List.of("anchor absent")));
+		String second = capture(() -> KernelLoadReport.writeTo(file));
+		String report = java.nio.file.Files.readString(file);
+		assertTrue(report.contains("BetaMixin"), "the report file still follows the ledger: " + report);
+		assertFalse(second.contains("running with part of themselves left out"),
+				"the same partial set must not be announced again while the report grows: " + second);
+		assertEquals(2, KernelLoadReport.writes(), "the updated report is still written");
+	}
+
+	@Test
 	void everyFailedModAppearsWithItsReasonAndItsJar() {
 		String text = KernelLoadReport.render(false, List.of(
 				failed("alpha", "Alpha Mod", "alpha-1.0.jar", "its @Mod constructor threw")));
