@@ -39,8 +39,32 @@ import net.forbric.kernel.util.Reflect;
  */
 public final class KernelForgeBaseline {
 	private static final String FORGE_MOD = "net.minecraftforge.common.ForgeMod";
+	private static volatile KernelForgeModContext.Handle activeBaseline;
 
 	private KernelForgeBaseline() {
+	}
+
+	/**
+	 * The live ForgeMod baseline handle for the legacy EventBus 6 carrier (1.21.x), or null on EventBus 7 / before
+	 * it came up / when it failed. 26.2's internal Forge subscribers use global buses and need no baseline context.
+	 */
+	static KernelForgeModContext.Handle baseline() {
+		return activeBaseline;
+	}
+
+	private static boolean legacyEventBus(ClassLoader cl) {
+		try {
+			Class.forName("net.minecraftforge.eventbus.api.bus.BusGroup", false, cl);
+			return false;
+		} catch (Throwable absent) {
+			// fall through: EventBus 7's BusGroup is the marker of the modern carrier
+		}
+		try {
+			Class.forName("net.minecraftforge.eventbus.api.IEventBus", false, cl);
+			return true;
+		} catch (Throwable absent) {
+			return false;
+		}
 	}
 
 	/**
@@ -62,6 +86,7 @@ public final class KernelForgeBaseline {
 		// RegisterEvent, which has nothing to do with ForgeMod. The mods can register without the baseline; what
 		// they lose is forge:fluid_type and friends, which is a smaller loss than registering nothing at all.
 		KernelForgeModContext.Handle baseline = null;
+		activeBaseline = null;
 		try {
 			baseline = KernelForgeModContext.create(cl, "forge");
 			// create() no longer makes its container active — it is called for every mod long before any of them
@@ -81,6 +106,7 @@ public final class KernelForgeBaseline {
 					+ "content (forge:fluid_type and the rest) will be missing, but every real MinecraftForge mod "
 					+ "still gets its RegisterEvent", Reflect.unwrap(t));
 		}
+		activeBaseline = baseline != null && legacyEventBus(cl) ? baseline : null;
 
 		try {
 			// Forge's CUSTOM registries (forge:fluid_type, holder_set_type, biome/structure_modifier_serializers, …)

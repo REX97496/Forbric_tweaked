@@ -77,6 +77,7 @@ import net.forbric.kernel.util.Reflect;
  */
 public final class KernelEventSubscribers {
 	private static final String SUBSCRIBE_FORGE = "Lnet/minecraftforge/eventbus/api/listener/SubscribeEvent;";
+	private static final String SUBSCRIBE_FORGE_LEGACY = "Lnet/minecraftforge/eventbus/api/SubscribeEvent;";
 	private static final String SUBSCRIBE_NEO = "Lnet/neoforged/bus/api/SubscribeEvent;";
 	private static final String EBS_FORGE = "Lnet/minecraftforge/fml/common/Mod$EventBusSubscriber;";
 	private static final String EBS_NEO = "Lnet/neoforged/fml/common/EventBusSubscriber;";
@@ -327,6 +328,27 @@ public final class KernelEventSubscribers {
 			default -> null; // AUTO: Forge routes per event type
 		};
 
+		if (forge.legacy()) {
+			// MinecraftForge 1.21.x's EventBus 6: there is no BusGroup. Bus.FORGE is MinecraftForge.EVENT_BUS and
+			// Bus.MOD is the owning mod's IEventBus; an absent bus() decodes as BOTH here but 1.21.1's own default
+			// is FORGE, so AUTO goes to the game bus.
+			Object bus = switch (choice) {
+				case DEFAULT, AUTO -> forge.defaultGroup();
+				case MOD -> handle.busGroup();
+				case SKIP -> throw new IllegalStateException("unselected subscriber reached the legacy registrar");
+			};
+			if (handle != null) KernelForgeModContext.setActiveContainer(cl, handle.container());
+			try {
+				Class<?> c = Class.forName(sub.className(), true, cl);
+				forge.legacyRegister().invoke(bus, c);
+			} finally {
+				if (handle != null) KernelForgeModContext.setActiveContainer(cl, null);
+			}
+			ForbricLog.debug("[Forbric/EBS] registered MinecraftForge @EventBusSubscriber %s (bus=%s, EventBus 6)",
+					sub.className(), choice);
+			return true;
+		}
+
 		Class<?> c = Class.forName(sub.className(), true, cl);
 		if (handle != null) KernelForgeModContext.setActiveContainer(cl, handle.container());
 		try {
@@ -394,7 +416,7 @@ public final class KernelEventSubscribers {
 
 	/** MinecraftForge's bus API, resolved once. {@code fmlRegister} is null when FML's own logic is unavailable. */
 	private record ForgeBusApi(Object defaultGroup, java.lang.reflect.Method fmlRegister,
-			java.lang.reflect.Method busGroupRegister) {
+			java.lang.reflect.Method busGroupRegister, boolean legacy, java.lang.reflect.Method legacyRegister) {
 
 		static ForgeBusApi resolve(ClassLoader cl) {
 			try {
@@ -411,10 +433,19 @@ public final class KernelEventSubscribers {
 					ForbricLog.warn("[Forbric/EBS] %s absent — falling back to BusGroup.register(Lookup, Class), "
 							+ "which rejects a subscriber class carrying exactly one listener", FML_EBS_LOGIC);
 				}
-				return new ForgeBusApi(defaultGroup, fmlRegister, busGroupRegister);
+				return new ForgeBusApi(defaultGroup, fmlRegister, busGroupRegister, false, null);
 			} catch (Throwable t) {
-				ForbricLog.debug("[Forbric/EBS] MinecraftForge BusGroup absent");
-				return null;
+				try {
+					Class<?> busType = Class.forName("net.minecraftforge.eventbus.api.IEventBus", false, cl);
+					Object gameBus = Class.forName("net.minecraftforge.common.MinecraftForge", false, cl)
+							.getField("EVENT_BUS").get(null);
+					java.lang.reflect.Method register = busType.getMethod("register", Object.class);
+					ForbricLog.info("[Forbric/EBS] MinecraftForge BusGroup absent; using the 1.21.1 IEventBus API");
+					return new ForgeBusApi(gameBus, null, null, true, register);
+				} catch (Throwable legacy) {
+					ForbricLog.debug("[Forbric/EBS] MinecraftForge bus API absent");
+					return null;
+				}
 			}
 		}
 	}
@@ -594,7 +625,8 @@ public final class KernelEventSubscribers {
 						public AnnotationVisitor visitAnnotation(String annotation, boolean visible) {
 							// Either family's @SubscribeEvent. The audit judges only MinecraftForge event types,
 							// so collecting both costs nothing and misses nothing.
-							if (SUBSCRIBE_FORGE.equals(annotation) || SUBSCRIBE_NEO.equals(annotation)) {
+							if (SUBSCRIBE_FORGE.equals(annotation) || SUBSCRIBE_FORGE_LEGACY.equals(annotation)
+									|| SUBSCRIBE_NEO.equals(annotation)) {
 								events.add(eventType);
 							}
 							return null;

@@ -5110,7 +5110,10 @@ public final class ForbricMergedBaseCompatTransformer implements ClassTransforme
 		boolean chainToLifecycle = superName.endsWith("/ServerLifecycleEvent");
 		// A nested event chains to its own parent event (TickEvent$ServerTickEvent$Pre -> TickEvent$ServerTickEvent),
 		// which is itself an event this repair gives a no-arg constructor to, so the chain terminates at Event.
-		boolean chainToParentEvent = superName.startsWith("net/minecraftforge/event/");
+		// The parent lives wherever its package is: net/minecraftforge/event/, net/minecraftforge/client/event/,
+		// net/minecraftforge/common/event/ and the like -- ModelEvent$RegisterGeometryLoaders is the measured case
+		// (its super is net/minecraftforge/client/event/ModelEvent, which carries the protected no-arg constructor).
+		boolean chainToParentEvent = superName.startsWith("net/minecraftforge/") && superName.contains("/event/");
 		if (!chainToBusBase && !chainToLifecycle && !chainToParentEvent) return false;
 		for (org.objectweb.asm.tree.MethodNode method : node.methods) {
 			if ("<init>".equals(method.name) && "()V".equals(method.desc)) return false; // already there

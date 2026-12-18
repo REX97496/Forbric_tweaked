@@ -42,9 +42,13 @@ public final class KernelForgeInternalSubscribers {
     public record Result(int registered, int alreadyAttempted, int wrongSide, int foreignOwner,
             int missingModBus, int failed) {}
 
-    /** Today's internal Forge subscribers use global event buses; no manufactured baseline context is needed. */
+    /**
+     * Today's internal Forge subscribers use global event buses; on EventBus 7 no manufactured baseline context is
+     * needed. On 1.21.x's EventBus 6 the MOD-bus classes do need ForgeMod's live mod bus, so KernelForgeBaseline
+     * hands that handle over there (and only there).
+     */
     public static Result register(ClassLoader loader, List<Path> runtimeJars, Side side) {
-        return register(loader, runtimeJars, side, null);
+        return register(loader, runtimeJars, side, KernelForgeBaseline.baseline());
     }
 
     /** Optional genuine baseline context for a future carrier's explicit MOD or mod-event AUTO listeners. */
@@ -134,27 +138,42 @@ public final class KernelForgeInternalSubscribers {
         private final KernelForgeModContext.Handle baseline;
         private Method register;
         private Object defaultGroup;
+        private boolean legacy;
+        private Object legacyGameBus;
+        private Method legacyRegister;
 
         NativeRegistrar(ClassLoader loader, KernelForgeModContext.Handle baseline) {
             this.loader = loader;
             this.baseline = baseline;
         }
 
+        private void resolve() throws Exception {
+            Class<?> groupType;
+            try {
+                groupType = Class.forName("net.minecraftforge.eventbus.api.bus.BusGroup", false, loader);
+            } catch (ClassNotFoundException | LinkageError noBusGroup) {
+                resolveLegacy();
+                return;
+            }
+            defaultGroup = groupType.getField("DEFAULT").get(null);
+            Class<?> logic = Class.forName(FML_LOGIC, false, loader);
+            register = logic.getMethod("register", groupType, Class.class);
+            register.setAccessible(true);
+        }
+
+        private void resolveLegacy() throws Exception {
+            Class<?> busType = Class.forName("net.minecraftforge.eventbus.api.IEventBus", false, loader);
+            Class<?> forge = Class.forName("net.minecraftforge.common.MinecraftForge", false, loader);
+            legacyGameBus = forge.getField("EVENT_BUS").get(null);
+            legacyRegister = busType.getMethod("register", Object.class);
+            legacyRegister.setAccessible(true);
+            legacy = true;
+            ForbricLog.info("[Forbric/EBS] Forge-internal subscribers use MinecraftForge's 1.21.1 IEventBus API");
+        }
+
         @Override
         public void register(KernelEventSubscribers.Subscriber subscriber, KernelEventSubscribers.BusChoice bus) throws Exception {
-            if (register == null) {
-                Class<?> groupType = Class.forName("net.minecraftforge.eventbus.api.bus.BusGroup", false, loader);
-                defaultGroup = groupType.getField("DEFAULT").get(null);
-                Class<?> logic = Class.forName(FML_LOGIC, false, loader);
-                register = logic.getMethod("register", groupType, Class.class);
-                register.setAccessible(true);
-            }
-            Object group = switch (bus) {
-                case DEFAULT -> defaultGroup;
-                case MOD -> baseline.busGroup();
-                case AUTO -> null; // FML chooses DEFAULT or the active mod's group from each event type.
-                case SKIP -> throw new IllegalStateException("unselected subscriber reached the native registrar");
-            };
+            if (register == null && !legacy) resolve();
             Object previous = null;
             Object contextInstance = null;
             Method activate = null;
@@ -168,6 +187,27 @@ public final class KernelForgeInternalSubscribers {
                 activate = context.getDeclaredMethod("setActiveContainer", container);
                 activate.setAccessible(true);
             }
+            if (legacy) {
+                Object targetBus = switch (bus) {
+                    case DEFAULT, AUTO -> legacyGameBus; // 1.21.1 has no BOTH; absent bus() defaults to FORGE
+                    case MOD -> baseline.busGroup();
+                    case SKIP -> throw new IllegalStateException("unselected subscriber reached the native registrar");
+                };
+                try {
+                    if (activate != null) activate.invoke(contextInstance, baseline.container());
+                    Class<?> type = Class.forName(subscriber.className(), true, loader);
+                    legacyRegister.invoke(targetBus, type);
+                } finally {
+                    if (activate != null) activate.invoke(contextInstance, previous);
+                }
+                return;
+            }
+            Object group = switch (bus) {
+                case DEFAULT -> defaultGroup;
+                case MOD -> baseline.busGroup();
+                case AUTO -> null; // FML chooses DEFAULT or the active mod's group from each event type.
+                case SKIP -> throw new IllegalStateException("unselected subscriber reached the native registrar");
+            };
             try {
                 if (activate != null) activate.invoke(contextInstance, baseline.container());
                 Class<?> type = Class.forName(subscriber.className(), true, loader);
