@@ -997,9 +997,15 @@ public final class KernelLifecycle {
 			postModBusEvent(cl, "net.neoforged.neoforge.event.BlockEntityTypeAddBlocksEvent");
 			invokeStaticOn(cl, "net.minecraft.world.level.gamerules.GameRuleCategory", "registerModdedCategories");
 			// Last in postRegisterEvents: NeoForge builds its item tooltip appenders — every vanilla component line
-			// (enchantments, lore, attributes, durability, …) and every mod's. Left out of this copy of the tail,
-			// the merged ItemStack's dispatcher walked three empty lists and tooltips showed only the name.
-			if (!"off".equalsIgnoreCase(System.getProperty(NEO_TOOLTIP_APPENDERS, "on"))) {
+			// (enchantments, lore, attributes, durability, …) and every mod's. Only the 26.x ItemStack has the
+			// component-tooltip dispatcher (addDetailsToTooltip) those appenders feed; an older base such as
+			// 1.21.1 renders every component line itself through getTooltipLines, so building the 26.x appenders
+			// there yields an empty order and a misleading "item tooltips show no component lines" warning.
+			if (!hasComponentTooltipPipeline(cl)) {
+				ForbricLog.info("[Forbric/Tooltips] this base has no component-tooltip pipeline (no "
+						+ "ItemStack.addDetailsToTooltip); item tooltips use the native renderer and NeoForge's "
+						+ "tooltip appenders are not built");
+			} else if (!"off".equalsIgnoreCase(System.getProperty(NEO_TOOLTIP_APPENDERS, "on"))) {
 				invokeStaticOn(cl, "net.forbric.kernel.runtime.KernelNeoTooltips", "init");
 			} else {
 				ForbricLog.warn("[Forbric/Tooltips] NeoForge's tooltip appenders left unbuilt with -D%s=off — item "
@@ -2636,6 +2642,19 @@ public final class KernelLifecycle {
 	/** Invokes a no-arg static hook, tolerating its absence — for reaching past a method the kernel must not call. */
 	private static void invokeStaticOn(ClassLoader cl, String className, String method) {
 		invokeGameDataOn(cl, className, method);
+	}
+
+	/** Whether this base's ItemStack has the 26.x component-tooltip dispatcher the NeoForge appenders feed. */
+	private static boolean hasComponentTooltipPipeline(ClassLoader cl) {
+		try {
+			Class<?> stack = Class.forName("net.minecraft.world.item.ItemStack", false, cl);
+			for (java.lang.reflect.Method method : stack.getDeclaredMethods()) {
+				if ("addDetailsToTooltip".equals(method.getName()) && method.getParameterCount() == 5) return true;
+			}
+		} catch (Throwable absent) {
+			// An absent method (or an unloadable base class) means no component-tooltip pipeline to feed.
+		}
+		return false;
 	}
 
 	/**

@@ -57,6 +57,8 @@ public final class ConfigApiAbiInjector implements ClassTransformer {
 	private static final String SCREEN = "Lnet/minecraft/client/gui/screens/Screen;";
 	/** The port's shape: a mod ID where real NeoForge takes a ModContainer. */
 	private static final String SCREEN_CTOR_BY_ID = "(Ljava/lang/String;" + SCREEN + ")V";
+	/** Real NeoForge's shape, which the bridge itself already uses. */
+	private static final String SCREEN_CTOR_BY_CARRIER = "(Lnet/neoforged/fml/ModContainer;" + SCREEN + ")V";
 	private static final String SCREEN_FACTORY = "configurationScreen";
 	private static final String SCREEN_FACTORY_DESC = "(Ljava/lang/String;" + SCREEN + ")" + SCREEN;
 	private static final byte[][] API_NAMES = {ByteScan.needle(TRACKER), ByteScan.needle(CONFIG_SCREEN), ByteScan.needle(ForeignType.CONFIG_SPEC.internal(Ecosystem.NEOFORGE))};
@@ -166,7 +168,7 @@ public final class ConfigApiAbiInjector implements ClassTransformer {
 	private boolean routeTheConfigScreenThroughTheBridge(ClassNode node) {
 		ClassNode screen = declarations.apply(CONFIG_SCREEN);
 		if (screen == null || screen.methods.stream().anyMatch(m -> m.name.equals("<init>") && m.desc.equals(SCREEN_CTOR_BY_ID))
-				|| screen.methods.stream().noneMatch(m -> m.name.equals("<init>") && m.desc.equals("(Lnet/neoforged/fml/ModContainer;" + SCREEN + ")V")
+				|| screen.methods.stream().noneMatch(m -> m.name.equals("<init>") && m.desc.equals(SCREEN_CTOR_BY_CARRIER)
 					&& (m.access & Opcodes.ACC_PUBLIC) != 0)) return false;
 		int rerouted = 0;
 		int direct = 0;
@@ -190,16 +192,18 @@ public final class ConfigApiAbiInjector implements ClassTransformer {
 					while (duplicate != null && duplicate.getOpcode() < 0) duplicate = duplicate.getNext();
 					if (duplicate == null || duplicate.getOpcode() != Opcodes.DUP) continue;
 					MethodInsnNode constructor = null;
+					boolean alreadyCarrierShaped = false;
 					for (var argument = duplicate.getNext(); argument != null; argument = argument.getNext()) {
 						if (argument instanceof FrameNode || argument instanceof JumpInsnNode || argument instanceof org.objectweb.asm.tree.LookupSwitchInsnNode
 								|| argument instanceof org.objectweb.asm.tree.TableSwitchInsnNode || argument instanceof LabelNode
 								|| argument instanceof org.objectweb.asm.tree.TypeInsnNode nested && nested.getOpcode() == Opcodes.NEW && nested.desc.equals(CONFIG_SCREEN)) break;
 						if (argument instanceof MethodInsnNode call && call.getOpcode() == Opcodes.INVOKESPECIAL && call.owner.equals(CONFIG_SCREEN)) {
 							if (call.name.equals("<init>") && call.desc.equals(SCREEN_CTOR_BY_ID)) constructor = call;
+							else if (call.name.equals("<init>") && call.desc.equals(SCREEN_CTOR_BY_CARRIER)) alreadyCarrierShaped = true;
 							break;
 						}
 					}
-					if (constructor == null) { direct++; continue; }
+					if (constructor == null) { if (!alreadyCarrierShaped) direct++; continue; }
 					method.instructions.remove(allocation); method.instructions.remove(duplicate);
 					constructor.setOpcode(Opcodes.INVOKESTATIC); constructor.owner = BRIDGE; constructor.name = SCREEN_FACTORY; constructor.desc = SCREEN_FACTORY_DESC;
 					method.instructions.insert(constructor, new org.objectweb.asm.tree.TypeInsnNode(Opcodes.CHECKCAST, CONFIG_SCREEN)); rerouted++;
