@@ -357,7 +357,14 @@ public final class MixinStubRebind {
 		if (target == null || method == null || ecosystem == null) return false;
 		String head = target.name + "#" + method.name + method.desc + " -> ";
 		for (Map.Entry<String, Row> row : carrierStubs().entrySet()) {
-			if (row.getKey().startsWith(head)) return row.getValue().ranOnCode(ecosystem);
+			if (!row.getKey().startsWith(head)) continue;
+			// The table is generated once from one merged line (26.2) and is consulted on every line. On 1.21.1
+			// NeoForge never moved these bodies into an overload: SimpleContainer.setItem still contains the body and
+			// its setChanged call, so a Fabric @Redirect attached there runs on every vanilla-shaped call. Trust the
+			// class in hand as well as the row: only a method that really is the delegating stub it names counts.
+			Delegation stub = delegation(target, method);
+			if (stub == null || !stub.delegate().desc.equals(row.getKey().substring(head.length()))) return false;
+			return row.getValue().ranOnCode(ecosystem);
 		}
 		return false;
 	}

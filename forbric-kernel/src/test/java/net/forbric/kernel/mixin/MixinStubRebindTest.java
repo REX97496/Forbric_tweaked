@@ -20,6 +20,7 @@ import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.AnnotationNode;
 import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.InsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 import org.objectweb.asm.tree.VarInsnNode;
@@ -50,6 +51,40 @@ class MixinStubRebindTest {
 		System.clearProperty(MixinStubRebind.SHARED_PROPERTY);
 		System.clearProperty(MixinStubRebind.ALLOW_PROPERTY);
 		MixinStubRebind.forget();
+	}
+
+	/**
+	 * carrier-stubs.txt describes 26.2's delegating stubs, and is read on 1.21.1 too. On 1.21.1 the same classes keep
+	 * the whole body in vanilla's signature (SimpleContainer.setItem calls setChanged inline), so a table row must not
+	 * turn that real body into a "stub" in the compatibility report. Only a method whose own bytecode delegates to the
+	 * named overload is a carrier stub; a body with the row's name and descriptor is not.
+	 */
+	@Test void aTableRowDoesNotMakeARealBodyLookLikeACarrierStub() {
+		ClassNode container = new ClassNode();
+		container.name = "net/minecraft/world/SimpleContainer";
+		MethodNode body = new MethodNode(Opcodes.ACC_PUBLIC, "setItem",
+				"(ILnet/minecraft/world/item/ItemStack;)V", null, null);
+		body.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));
+		body.instructions.add(new VarInsnNode(Opcodes.ILOAD, 1));
+		body.instructions.add(new VarInsnNode(Opcodes.ALOAD, 2));
+		body.instructions.add(new InsnNode(Opcodes.ICONST_0));
+		body.instructions.add(new MethodInsnNode(Opcodes.INVOKEVIRTUAL, container.name, "setItem",
+				"(ILnet/minecraft/world/item/ItemStack;Z)V", false));
+		body.instructions.add(new InsnNode(Opcodes.RETURN));
+		MethodNode delegate = new MethodNode(Opcodes.ACC_PUBLIC, "setItem",
+				"(ILnet/minecraft/world/item/ItemStack;Z)V", null, null);
+		delegate.instructions.add(new InsnNode(Opcodes.RETURN));
+		MethodNode realBody = new MethodNode(Opcodes.ACC_PUBLIC, "setItem",
+				"(ILnet/minecraft/world/item/ItemStack;)V", null, null);
+		realBody.instructions.add(new InsnNode(Opcodes.RETURN));
+		ClassNode inline = new ClassNode();
+		inline.name = container.name;
+		inline.methods = new java.util.ArrayList<>(List.of(realBody, delegate));
+		assertFalse(MixinStubRebind.isStubOverBody(inline, realBody, Ecosystem.FABRIC),
+				"an inline body is not a carrier stub just because 26.2 moved it elsewhere");
+		container.methods = new java.util.ArrayList<>(List.of(body, delegate));
+		assertTrue(MixinStubRebind.isStubOverBody(container, body, Ecosystem.FABRIC),
+				"a real delegating stub still counts as the table says");
 	}
 
 	@Test void architecturysBreakSpeedMovesToTheBodyAndStillReceivesTheState() throws Exception {
