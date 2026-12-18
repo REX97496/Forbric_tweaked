@@ -454,6 +454,11 @@ public final class ForbricMixinService
 		// this (measured VerifyError) and read name before the 4-arg constructor assigns it — the dead handler and
 		// its unused @Shadow name field are dropped.
 		FabricShaderProgramMixinAdapter.adapt(node, this::mergedBaseNodeWithCode);
+		// …and fabric-recipe-api-v1's IngredientMixin wraps the getCodec(false).xmap call vanilla built
+		// Ingredient.CONTENTS_STREAM_CODEC from; NeoForge replaced that expression with an anonymous
+		// new Ingredient$1(), so the handler is dropped and KernelFabricIngredients.wrap(...) (inserted by
+		// FabricIngredientCodecTransformer before the putstatic) carries Fabric's custom-ingredient wire form.
+		FabricRecipeIngredientMixinAdapter.adapt(node, this::mergedBaseNodeWithCode);
 		// …and fabric-resource-loader-v0's ServerConfigurationNetworkHandlerMixin modifies the argument of
 		// SynchronizeRegistriesTask.<init> inside startConfiguration()V, which NeoForge split so the constructor
 		// lives in runConfiguration()V (called from handlePong) and takes a LayeredRegistryAccess.

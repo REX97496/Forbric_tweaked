@@ -567,6 +567,14 @@ public final class KernelBoot {
 			try (var in = loader.getGameResourceAsStream(name + ".class")) { return in != null; }
 			catch (java.io.IOException unavailable) { return false; }
 		}));
+		// fabric-recipe-api-v1's IngredientMixin wraps the getCodec(false).xmap call vanilla built
+		// Ingredient.CONTENTS_STREAM_CODEC from; NeoForge replaced that expression with an anonymous
+		// new Ingredient$1(), so the anchor is gone and the mixin handler is dropped. Wrapping the merged codec
+		// here (with a marker distinct from Ingredient$1's own -1) keeps Fabric custom ingredients on the wire.
+		chain.register(TransformPhase.COREMOD, new net.forbric.kernel.transform.FabricIngredientCodecTransformer(name -> {
+			try (var in = loader.getGameResourceAsStream(name + ".class")) { return in != null; }
+			catch (java.io.IOException unavailable) { return false; }
+		}));
 		// Forge 1.21.1 declares forge:condition_codecs and three siblings; this base registers the same registry
 		// objects under neoforge:…, so Forge's own ObjectHolderRegistry could not find them at shutdown (26
 		// suppressed "Unable to find registry with key forge:… for mod forge" lines, measured 2026-11-13).
