@@ -94,7 +94,7 @@ public final class ForbricMergedBaseCompatTransformer implements ClassTransforme
 	}
 
 	/** The repairs {@link #transform} runs, in its order; a test pins the two lists against each other. */
-	static final List<String> REPAIRS = List.of("repairLambdaBootstrapHandles", "addBlockStateModelConflictResolvers", "addBlockStateAppearanceResolver", "addMissingForgeFluidTypeBridge", "addMissingForgeKeyMappingLookupInitializer", "routeKeyMappingClickToPopulatedLookup", "giveKeyMappingItsMinecraftForgeFace", "giveKeyMappingItsVanillaMap", "giveTheVanillaParticleMapAViewOfTheLiveOne", "letDungeonsGenerateWithoutTheDataMap", "restoreDoublePrecisionToTheRandomSources", "convertRadiansWithVanillasFoldedConstant", "restoreTheRegistriesKnownSetInitialiser", "callVanillasWriteByteAgain", "saveTheHeightmapsVanillaSaves", "guardNeoForgesWorldModifierPass", "letForeignResourceConditionsThrough", "letForeignResourceConditionsThroughMinecraftForge", "letFabricResourceConditionsDecide", "translateAGuestsPrivateSkipMarker", "serveDefaultAttributesBothEcosystems", "restoreForgeClientInit", "restoreForgeGeometryReload", "nameTheReloadListenersNeoForgeRefusesToName", "dropInterfaceDefaultShadowingOverrides", "tolerateEmptyCreativeTabStacks", "routePlaceItemHookToNeoForge", "bridgeOrphanedPipRenderers", "keepForgeOutboundProtocolCurrent", "surviveTheMissingForgeModelDataManager", "dropTheWindowTitlesLoaderBrand", "keepTheSaveOffTheTeardownsFailurePath", "postNeoForgesItemTooltipEvent", "askNeoForgeWhatAnItemsAttributesAre", "readTheSpawnReasonThatIsActuallyWritten", "giveTheUnwrittenLoggerAValue", "addTheMissingCapabilityLifecycleStubs", "addTheMissingNbtBuilderFactory", "addMissingNoArgToForgeClientPlayerEvent", "pointSelfReadsAtTheFieldsTheClassActuallyDeclares", "unwrapOptionalHolderValues", "reportWhatTheAtlasActuallyGot", "reportWhatTheStitcherWasHanded", "postMinecraftForgesReloadListenerEvent", "giveMinecraftForgesReloadEventItsConditionContext", "letMinecraftForgeIngredientTypesDecode", "letMinecraftForgeFluidsChooseTheirModel", "letFabricFluidsAnswerTheMergedTesselate", "letFabricParticleFactoriesReachTheRegisterTheBaseDeclares", "letFabricPayloadTypesReachTheMergedCodec", "giveMinecraftForgesParticleLookupItsFirstVariant", "dropStubsThatBypassARealSuperclassMethod", "inlineTheSwitchMapTheMergeLost", "vetoUnjudgeableOverlayConditions", "hideTheLegacyLootModifierIndexFromTheDirectoryScan", "letModdedFeatureFlagsRegister", "dropTheKeyModifierSuffixBeforeParsingAKeyName", "letTheAtlasLowerItsMipLevelLikeVanilla", "wrapTheStreamsVanillaWraps", "returnFromANestedBootstrapBeforeItsTail", "letBothEcosystemsSetBurnTime", "letMinecraftForgeSeeSpawnerMobs", "letMinecraftForgeAddPackFinders", "routeItemComponentsThroughTheGate", "answerTheForgeVersionForgeCannotRead", "giveForgeServerEventsTheNoArgConstructorTheyAreProbedWith", "delegateAProbedEventsNoArgConstructorToItsOwnShortestOne", "runTheSplashTickOnlyWhenItExists", "answerTheLoadingOverlayWhenNoEarlyWindowExists", "serveEveryNamespaceTheMergedBaseCarries", "resolveDeferredHoldersThroughTheWritableRoot", "keyTheColourMapByWhatItStores", "makeTheGeneratedDispatcherTargetsPublic", "mirrorTheDefaultedRegistriesTheMergeWidened", "aliasTheVanillaLambdaTheGuestCallsByItsOfficialName", "answerTheStreamCodecCastTheGuestCalls", "readTheStageIdTheGuestRebuiltAsTheIdItAlreadyIs");
+	static final List<String> REPAIRS = List.of("repairLambdaBootstrapHandles", "addBlockStateModelConflictResolvers", "addBlockStateAppearanceResolver", "addMissingForgeFluidTypeBridge", "addMissingForgeKeyMappingLookupInitializer", "routeKeyMappingClickToPopulatedLookup", "giveKeyMappingItsMinecraftForgeFace", "giveKeyMappingItsVanillaMap", "giveTheVanillaParticleMapAViewOfTheLiveOne", "letDungeonsGenerateWithoutTheDataMap", "restoreDoublePrecisionToTheRandomSources", "convertRadiansWithVanillasFoldedConstant", "restoreTheRegistriesKnownSetInitialiser", "callVanillasWriteByteAgain", "saveTheHeightmapsVanillaSaves", "guardNeoForgesWorldModifierPass", "letForeignResourceConditionsThrough", "letForeignResourceConditionsThroughMinecraftForge", "letFabricResourceConditionsDecide", "translateAGuestsPrivateSkipMarker", "serveDefaultAttributesBothEcosystems", "restoreForgeClientInit", "restoreForgeGeometryReload", "nameTheReloadListenersNeoForgeRefusesToName", "dropInterfaceDefaultShadowingOverrides", "tolerateEmptyCreativeTabStacks", "routePlaceItemHookToNeoForge", "bridgeOrphanedPipRenderers", "keepForgeOutboundProtocolCurrent", "surviveTheMissingForgeModelDataManager", "dropTheWindowTitlesLoaderBrand", "keepTheSaveOffTheTeardownsFailurePath", "postNeoForgesItemTooltipEvent", "askNeoForgeWhatAnItemsAttributesAre", "readTheSpawnReasonThatIsActuallyWritten", "giveTheUnwrittenLoggerAValue", "addTheMissingCapabilityLifecycleStubs", "addTheMissingNbtBuilderFactory", "addMissingNoArgToForgeClientPlayerEvent", "pointSelfReadsAtTheFieldsTheClassActuallyDeclares", "unwrapOptionalHolderValues", "reportWhatTheAtlasActuallyGot", "reportWhatTheStitcherWasHanded", "postMinecraftForgesReloadListenerEvent", "giveMinecraftForgesReloadEventItsConditionContext", "letMinecraftForgeIngredientTypesDecode", "letMinecraftForgeFluidsChooseTheirModel", "letFabricFluidsAnswerTheMergedTesselate", "letFabricParticleFactoriesReachTheRegisterTheBaseDeclares", "letFabricPayloadTypesReachTheMergedCodec", "giveMinecraftForgesParticleLookupItsFirstVariant", "dropStubsThatBypassARealSuperclassMethod", "inlineTheSwitchMapTheMergeLost", "vetoUnjudgeableOverlayConditions", "hideTheLegacyLootModifierIndexFromTheDirectoryScan", "letModdedFeatureFlagsRegister", "dropTheKeyModifierSuffixBeforeParsingAKeyName", "letTheAtlasLowerItsMipLevelLikeVanilla", "wrapTheStreamsVanillaWraps", "returnFromANestedBootstrapBeforeItsTail", "letBothEcosystemsSetBurnTime", "letMinecraftForgeSeeSpawnerMobs", "letMinecraftForgeAddPackFinders", "routeItemComponentsThroughTheGate", "answerTheForgeVersionForgeCannotRead", "giveForgeServerEventsTheNoArgConstructorTheyAreProbedWith", "delegateAProbedEventsNoArgConstructorToItsOwnShortestOne", "runTheSplashTickOnlyWhenItExists", "answerTheLoadingOverlayWhenNoEarlyWindowExists", "serveEveryNamespaceTheMergedBaseCarries", "resolveDeferredHoldersThroughTheWritableRoot", "keyTheColourMapByWhatItStores", "makeTheGeneratedDispatcherTargetsPublic", "mirrorTheDefaultedRegistriesTheMergeWidened", "aliasTheVanillaLambdaTheGuestCallsByItsOfficialName", "answerTheStreamCodecCastTheGuestCalls", "readTheStageIdTheGuestRebuiltAsTheIdItAlreadyIs", "acceptBothClientExtensionsInItemInitClient");
 
 	private static final String NEO_EVENT_HOOKS_BINARY = "net.neoforged.neoforge.event.EventHooks";
 
@@ -412,6 +412,16 @@ public final class ForbricMergedBaseCompatTransformer implements ClassTransforme
 						+ " fromNamespaceAndPath prefixes the namespace a second time — the shader then has an invalid"
 						+ " ResourceLocation and the first resource reload never finishes"));
 
+		// fixed(), LAST. Both staged merged bases (1.21.1 and 26.2) carry the same merged Item shape: the
+		// MinecraftForge constructor hook initClient() builds a Consumer<MinecraftForge IClientItemExtensions>
+		// and hands it to initializeClient(Consumer), which NeoForge mods implement against NEOFORGE's
+		// IClientItemExtensions — the first NeoForge item whose initializeClient calls accept() dies with
+		// ClassCastException during construction (Create's SimpleCustomRenderer), aborting the whole mod.
+		out.add(fixed("acceptBothClientExtensionsInItemInitClient", "net/minecraft/world/item/Item",
+				"Item.<init> calls the MinecraftForge initClient, whose Consumer casts whatever a mod passes "
+						+ "to MinecraftForge's IClientItemExtensions while NeoForge mods (Create, Create Crafts & "
+						+ "Additions) pass NeoForge's — ClassCastException while registering create:cardboard_sword"));
+
 		return List.copyOf(out);
 	}
 
@@ -527,6 +537,7 @@ public final class ForbricMergedBaseCompatTransformer implements ClassTransforme
 		changed |= claim(reporter, "aliasTheVanillaLambdaTheGuestCallsByItsOfficialName", aliasTheVanillaLambdaTheGuestCallsByItsOfficialName(node));
 		changed |= claim(reporter, "answerTheStreamCodecCastTheGuestCalls", answerTheStreamCodecCastTheGuestCalls(node));
 		changed |= claim(reporter, "readTheStageIdTheGuestRebuiltAsTheIdItAlreadyIs", readTheStageIdTheGuestRebuiltAsTheIdItAlreadyIs(node));
+		changed |= claim(reporter, "acceptBothClientExtensionsInItemInitClient", acceptBothClientExtensionsInItemInitClient(node));
 			changed |= namedOldLoader && adoptInteropHooksTheBaseStillNamesAfterTheOldLoader(node);
 
 			byte[] result = classBytes;
@@ -5298,5 +5309,108 @@ public final class ForbricMergedBaseCompatTransformer implements ClassTransforme
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * Lets Item.initClient's client-extension consumer accept either ecosystem's IClientItemExtensions.
+	 *
+	 * <p>The merge kept MinecraftForge's constructor hook on {@code Item.<init>}: {@code initClient()} builds a
+	 * {@code Consumer<net.minecraftforge.client.extensions.common.IClientItemExtensions>} through
+	 * {@code lambda$initClient$0} and calls {@code initializeClient(Consumer)}. That method's parameter erases to
+	 * {@code Consumer}, so on the merged class it is the same method NeoForge mods override with
+	 * {@code Consumer<net.neoforged.neoforge.client.extensions.common.IClientItemExtensions>} — and when a
+	 * NeoForge mod's override hands the consumer an object implementing NEOFORGE's interface (Create's
+	 * {@code SimpleCustomRenderer}), the generated LambdaMetafactory wrapper casts it to MinecraftForge's
+	 * interface and throws ClassCastException inside {@code Item.<init>}. That aborts the mod's registry event
+	 * mid-way (Create's registrate listener died on create:cardboard_sword, leaving create:andesite_alloy and
+	 * friends unbound for RegisterColorHandlersEvent).
+	 *
+	 * <p>The repair widens the bootstrap's instantiated method type and the lambda's parameter from
+	 * MinecraftForge's interface to {@code Object}. Both Forge mods (passing a MinecraftForge
+	 * IClientItemExtensions) and NeoForge mods (passing a NeoForge IClientItemExtensions) then populate
+	 * {@code renderProperties} without a cast, which is all {@code lambda$initClient$0} does besides the
+	 * {@code properties == this} guard. The invokedynamic instruction itself keeps its shape and name; only the
+	 * lambda method descriptor, the bootstrap method handle and the instantiated type change. The lambda's only
+	 * StackMapTable entry is a {@code same} frame, which is relative to the method descriptor's initial frame, so
+	 * no frame data needs rewriting. Guarded on the exact Forge shape: exactly one {@code initClient()}
+	 * invokedynamic {@code accept(Item)Consumer}, its implMethod takes MinecraftForge's IClientItemExtensions,
+	 * the lambda has no casts, compares its parameter to {@code this} and assigns {@code renderProperties}.
+	 */
+	static boolean acceptBothClientExtensionsInItemInitClient(ClassNode node) {
+		String item = "net/minecraft/world/item/Item";
+		String forgeExtensions = "Lnet/minecraftforge/client/extensions/common/IClientItemExtensions;";
+		String objectConsumer = "(Ljava/lang/Object;)V";
+		if (!item.equals(node.name) || node.methods == null || node.fields == null) return false;
+		boolean hasRenderProperties = false;
+		for (FieldNode field : node.fields) {
+			if ("renderProperties".equals(field.name) && "Ljava/lang/Object;".equals(field.desc)) hasRenderProperties = true;
+		}
+		if (!hasRenderProperties) return false;
+
+		MethodNode lambda = null, initClient = null, initializeClient = null;
+		for (MethodNode method : node.methods) {
+			if ("lambda$initClient$0".equals(method.name) && ("(" + forgeExtensions + ")V").equals(method.desc)) {
+				if (lambda != null) return false;
+				lambda = method;
+			}
+			if ("initClient".equals(method.name) && "()V".equals(method.desc)) {
+				if (initClient != null) return false;
+				initClient = method;
+			}
+			if ("initializeClient".equals(method.name) && "(Ljava/util/function/Consumer;)V".equals(method.desc)) {
+				if (initializeClient != null) return false;
+				initializeClient = method;
+			}
+		}
+		if (lambda == null || initClient == null || initializeClient == null) return false;
+
+		InvokeDynamicInsnNode consumer = null;
+		int consumerCount = 0;
+		for (AbstractInsnNode insn = initClient.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+			if (!(insn instanceof InvokeDynamicInsnNode indy)) continue;
+			if (!"accept".equals(indy.name) || !"(Lnet/minecraft/world/item/Item;)Ljava/util/function/Consumer;".equals(indy.desc)) continue;
+			consumerCount++;
+			consumer = indy;
+		}
+		if (consumerCount != 1 || consumer == null) return false;
+		if (!"java/lang/invoke/LambdaMetafactory".equals(consumer.bsm.getOwner())
+				|| !"metafactory".equals(consumer.bsm.getName())
+				|| consumer.bsmArgs == null || consumer.bsmArgs.length != 3) return false;
+		if (!(consumer.bsmArgs[0] instanceof Type sam) || !objectConsumer.equals(sam.getDescriptor())) return false;
+		if (!(consumer.bsmArgs[1] instanceof Handle impl)) return false;
+		if (!item.equals(impl.getOwner()) || !"lambda$initClient$0".equals(impl.getName())
+				|| impl.getTag() != Opcodes.H_INVOKEVIRTUAL || !("(" + forgeExtensions + ")V").equals(impl.getDesc())) return false;
+		if (!(consumer.bsmArgs[2] instanceof Type instantiated)
+				|| !("(" + forgeExtensions + ")V").equals(instantiated.getDescriptor())) return false;
+
+		boolean assignsRenderProperties = false, comparesThis = false;
+		for (AbstractInsnNode insn = lambda.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+			if (insn instanceof TypeInsnNode cast && forgeExtensions.equals("L" + cast.desc + ";")) return false;
+			if (insn instanceof FieldInsnNode field) {
+				if (field.desc.contains(forgeExtensions)) return false;
+				if (field.getOpcode() == Opcodes.PUTFIELD && item.equals(field.owner)
+						&& "renderProperties".equals(field.name) && "Ljava/lang/Object;".equals(field.desc)) {
+					assignsRenderProperties = true;
+				}
+			}
+			if (insn instanceof MethodInsnNode call && call.desc.contains(forgeExtensions)) return false;
+			int op = insn.getOpcode();
+			if (op == Opcodes.IF_ACMPNE || op == Opcodes.IF_ACMPEQ) comparesThis = true;
+		}
+		// The lambda must be exactly the two-instruction guard/assign shape: compare with this, store renderProperties.
+		if (!assignsRenderProperties || !comparesThis) return false;
+
+		lambda.desc = objectConsumer;
+		consumer.bsmArgs[1] = new Handle(Opcodes.H_INVOKEVIRTUAL, item, "lambda$initClient$0", objectConsumer, false);
+		consumer.bsmArgs[2] = Type.getMethodType(objectConsumer);
+		if (lambda.localVariables != null) {
+			for (LocalVariableNode local : lambda.localVariables) {
+				if (local.index == 1 && forgeExtensions.equals(local.desc)) local.desc = "Ljava/lang/Object;";
+			}
+		}
+		ForbricLog.info("[Forbric/MergedBaseCompat] Item.initClient's client-extension consumer now takes Object -- "
+				+ "its constructor hook is MinecraftForge's but initializeClient(Consumer) is what NeoForge mods "
+				+ "override, so the cast to MinecraftForge's IClientItemExtensions rejected NeoForge extensions");
+		return true;
 	}
 }

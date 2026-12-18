@@ -24,12 +24,20 @@ import org.objectweb.asm.Opcodes;
  * forwarding the promise leaves the slot empty and the first block drawn through FRAPI (a block in an item frame)
  * dies on "Attempted to retrieve active rendering plug-in before one was registered".
  *
- * <p>The evidence is a direct call to one of the two registration entry points, anywhere in the jar or the jars
+ * <p>The evidence is a direct call to one of the registration entry points, anywhere in the jar or the jars
  * nested in it. A reflective registrar would be missed; the caller keeps the promise when the jar cannot be read.
+ *
+ * <p>Sodium 0.8.15's NeoForge build DOES keep the promise: its {@code SodiumForgeMod} initialiser calls
+ * {@code net.fabricmc.fabric.api.renderer.v1.RendererAccess.registerRenderer(SodiumRenderer.INSTANCE)}. The scan
+ * previously looked only for the old {@code api/client/renderer/v1/Renderer.register} and
+ * {@code impl/client/renderer/RendererManager.registerRenderer} spellings, so it reported the promise broken and
+ * Indigo took the slot — then Sodium's constructor threw "A second rendering plug-in attempted to register."
  */
 final class FrapiRendererEvidence {
-	private static final byte[] NEEDLE = "fabric/api/client/renderer/v1/Renderer".getBytes(StandardCharsets.UTF_8);
-	private static final byte[] IMPL_NEEDLE = "fabric/impl/client/renderer/RendererManager".getBytes(StandardCharsets.UTF_8);
+	private static final byte[] NEEDLE = "fabric/api/renderer/v1/Renderer".getBytes(StandardCharsets.UTF_8);
+	private static final byte[] LEGACY_NEEDLE = "fabric/api/client/renderer/v1/Renderer".getBytes(StandardCharsets.UTF_8);
+	private static final byte[] IMPL_NEEDLE = "fabric/impl/renderer/".getBytes(StandardCharsets.UTF_8);
+	private static final byte[] LEGACY_IMPL_NEEDLE = "fabric/impl/client/renderer/".getBytes(StandardCharsets.UTF_8);
 
 	private FrapiRendererEvidence() { }
 
@@ -49,7 +57,8 @@ final class FrapiRendererEvidence {
 		return false;
 	}
 	private static boolean registers(byte[] bytes) {
-		return (contains(bytes, NEEDLE) || contains(bytes, IMPL_NEEDLE)) && callsRegister(bytes);
+		return (contains(bytes, NEEDLE) || contains(bytes, LEGACY_NEEDLE)
+				|| contains(bytes, IMPL_NEEDLE) || contains(bytes, LEGACY_IMPL_NEEDLE)) && callsRegister(bytes);
 	}
 
 	private static boolean scan(InputStream stream, int depth) throws IOException {
@@ -71,8 +80,13 @@ final class FrapiRendererEvidence {
 			@Override public MethodVisitor visitMethod(int access, String name, String descriptor, String signature, String[] exceptions) {
 				return new MethodVisitor(Opcodes.ASM9) {
 					@Override public void visitMethodInsn(int opcode, String owner, String method, String desc, boolean itf) {
-						if (owner.equals("net/fabricmc/fabric/api/client/renderer/v1/Renderer") && method.equals("register")
-								|| owner.equals("net/fabricmc/fabric/impl/client/renderer/RendererManager") && method.equals("registerRenderer"))
+						if ((owner.equals("net/fabricmc/fabric/api/renderer/v1/Renderer")
+								|| owner.equals("net/fabricmc/fabric/api/client/renderer/v1/Renderer"))
+								&& method.equals("register")
+								|| (owner.equals("net/fabricmc/fabric/api/renderer/v1/RendererAccess")
+								|| owner.equals("net/fabricmc/fabric/impl/renderer/RendererAccessImpl")
+								|| owner.equals("net/fabricmc/fabric/impl/client/renderer/RendererManager"))
+								&& (method.equals("registerRenderer") || method.equals("register")))
 							found[0] = true;
 					}
 				};

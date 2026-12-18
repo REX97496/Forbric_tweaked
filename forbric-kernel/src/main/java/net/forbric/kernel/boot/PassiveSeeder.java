@@ -449,6 +449,19 @@ public final class PassiveSeeder {
 				// avoids standing up IEnvironment, which is where lifecycle would start.
 				seedNeoForgeProduction(fmlLoader);
 				seedNeoForgeVersionInfo(fmlLoader, gameLoader, gameVersion, gameDir);
+				// NeoForge mods ask FMLLoader.getLoadingModList() from their Mixin config plugins, which run while the
+				// FIRST class is transformed -- before KernelBoot's later seedAll call. On this line the field is a
+				// static and there is no loader instance to pass, so seed it directly when it is still unset (a
+				// static field can be read and written with a null instance).
+				try {
+					Field loadingModList = fmlLoader.getDeclaredField("loadingModList");
+					loadingModList.setAccessible(true);
+					if (java.lang.reflect.Modifier.isStatic(loadingModList.getModifiers()) && loadingModList.get(null) == null) {
+						seedNeoForgeLoadingModList(gameLoader, fmlLoader, null, modsDir);
+					}
+				} catch (NoSuchFieldException noLoadingModList) {
+					ForbricLog.debug("[Forbric/Seed] no static FMLLoader.loadingModList on this line — skipping");
+				}
 				return;
 			}
 			if (getCurrentOrNull.invoke(null) != null) {
@@ -609,12 +622,27 @@ public final class PassiveSeeder {
 
 			Class<?> lmlCls = Class.forName(ForeignType.LOADING_MOD_LIST.binary(Ecosystem.NEOFORGE), false, gameLoader);
 			// of(modFiles, gameLibraries, plugins, modInfos, issues, dependencies) — all empty for zero mods.
-			Method of = lmlCls.getMethod("of", List.class, List.class, List.class, List.class, List.class, Map.class);
-			Object empty = of.invoke(null, List.of(), List.of(), List.of(), List.of(), List.of(), Map.of());
+			Object empty = newEmptyLoadingModList(lmlCls);
 			field.set(loaderInstance, empty);
 			ForbricLog.debug("[Forbric/Seed] seeded empty NeoForge LoadingModList (zero mods)");
 		} catch (Throwable t) {
 			ForbricLog.warn("[Forbric/Seed] could not seed empty LoadingModList", unwrap(t));
+		}
+	}
+
+	/**
+	 * Builds a structural EMPTY {@code LoadingModList} through the real factory, whose parameter list differs by
+	 * line: 26.x takes {@code of(List, List, List, List, List, Map)}, 1.21.1 takes
+	 * {@code of(List plugins, List modFiles, List sortedList, List modLoadingIssues, Map modDependencies)}.
+	 * The factory is still the right seam because its own initialisers leave every other field as NeoForge would.
+	 */
+	private static Object newEmptyLoadingModList(Class<?> lmlCls) throws Exception {
+		try {
+			Method of = lmlCls.getMethod("of", List.class, List.class, List.class, List.class, List.class, Map.class);
+			return of.invoke(null, List.of(), List.of(), List.of(), List.of(), List.of(), Map.of());
+		} catch (NoSuchMethodException earlierLine) {
+			Method of = lmlCls.getMethod("of", List.class, List.class, List.class, List.class, Map.class);
+			return of.invoke(null, List.of(), List.of(), List.of(), List.of(), Map.of());
 		}
 	}
 
@@ -934,8 +962,7 @@ public final class PassiveSeeder {
 		Class<?> fileInfoCls = Class.forName(ForeignType.MOD_FILE_INFO.binary(Ecosystem.NEOFORGE), false, gameLoader);
 		Class<?> modInfoCls = Class.forName(ForeignType.MOD_INFO.binary(Ecosystem.NEOFORGE), false, gameLoader);
 
-		Method of = lmlCls.getMethod("of", List.class, List.class, List.class, List.class, List.class, Map.class);
-		Object list = of.invoke(null, List.of(), List.of(), List.of(), List.of(), List.of(), Map.of());
+		Object list = newEmptyLoadingModList(lmlCls);
 
 		// One ModFileInfo per JAR, N ModInfos inside it — a mods.toml may declare several [[mods]], and
 		// ModFileInfo.versionString() is defined as its FIRST mod's version, so the grouping has to be per file.
