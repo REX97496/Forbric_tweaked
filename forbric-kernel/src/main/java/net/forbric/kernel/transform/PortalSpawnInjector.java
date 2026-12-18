@@ -44,6 +44,8 @@ public final class PortalSpawnInjector implements ClassTransformer {
 	static final String FORGE_ONLY = "onTrySpawnPortalForgeOnly";
 	// Actual pinned 26.2 merged onPlace: both the Optional consumer and every outer branch are reviewed.
 	static final String NATIVE_BODY = "6825b97e76072ed5a5ddcfe131fc7fb8609f41adf31011bffcc8113c5401b40f";
+	// Actual pinned 1.21.1 merged onPlace: identical hook pair, but PortalShape.createPortalBlocks() takes no LevelAccessor.
+	static final String NATIVE_BODY_1_21_1 = "3431ab9056b5552ffd963426058330b7434b998a7c3765a7605e045cb3d0cc4e";
 
 	@Override public String name() { return "forbric-portal-spawn"; }
 
@@ -131,7 +133,7 @@ public final class PortalSpawnInjector implements ClassTransformer {
 		List<AbstractInsnNode> code = code(host);
 		int at = -1;
 		for (int i = 0; i < code.size(); i++) if (call(code.get(i), Opcodes.INVOKESTATIC, NEO, "onTrySpawnPortal", HOOK_DESC)) at = i;
-		if (at < 3 || at + 18 >= code.size() || !(code.get(at + 1) instanceof VarInsnNode store)
+		if (at < 3 || at + 17 >= code.size() || !(code.get(at + 1) instanceof VarInsnNode store)
 				|| store.getOpcode() != Opcodes.ASTORE) return null;
 		int slot = store.var;
 		if (!variable(code.get(at - 3), Opcodes.ALOAD, 2) || !variable(code.get(at - 2), Opcodes.ALOAD, 3)
@@ -151,9 +153,7 @@ public final class PortalSpawnInjector implements ClassTransformer {
 				|| !call(code.get(at + 14), Opcodes.INVOKEVIRTUAL, "java/util/Optional", "get", "()Ljava/lang/Object;")
 				|| !(code.get(at + 15) instanceof TypeInsnNode cast) || cast.getOpcode() != Opcodes.CHECKCAST
 				|| !cast.desc.equals("net/minecraft/world/level/portal/PortalShape")
-				|| !variable(code.get(at + 16), Opcodes.ALOAD, 2)
-				|| !call(code.get(at + 17), Opcodes.INVOKEVIRTUAL, cast.desc, "createPortalBlocks", "(Lnet/minecraft/world/level/LevelAccessor;)V")
-				|| code.get(at + 18).getOpcode() != Opcodes.RETURN) return null;
+				|| !(portalTail(code, at + 16, cast.desc, true) || portalTail(code, at + 16, cast.desc, false))) return null;
 		List<AbstractInsnNode> inserted = List.copyOf(code.subList(at + 5, at + 13));
 		// No outside entry into the insertion may disappear when we normalize it away for the fingerprint.
 		for (AbstractInsnNode instruction : host.instructions) {
@@ -166,7 +166,20 @@ public final class PortalSpawnInjector implements ClassTransformer {
 		MethodNode copy = new MethodNode(host.access, host.name, host.desc, host.signature, host.exceptions.toArray(String[]::new)); host.accept(copy);
 		List<AbstractInsnNode> copied = code(copy);
 		for (int i = at + 5; i < at + 13; i++) copy.instructions.remove(copied.get(i));
-		return NATIVE_BODY.equals(MixinInstructionFingerprint.hash(copy)) ? inserted : null;
+		String hash = MixinInstructionFingerprint.hash(copy);
+		return NATIVE_BODY.equals(hash) || NATIVE_BODY_1_21_1.equals(hash) ? inserted : null;
+	}
+
+	/** 26.2 passes the level to createPortalBlocks; 1.21.1 has the same already-built shape call with no argument. */
+	private static boolean portalTail(List<AbstractInsnNode> code, int at, String shape, boolean withLevel) {
+		if (withLevel) {
+			return at + 2 < code.size() && variable(code.get(at), Opcodes.ALOAD, 2)
+					&& call(code.get(at + 1), Opcodes.INVOKEVIRTUAL, shape, "createPortalBlocks", "(Lnet/minecraft/world/level/LevelAccessor;)V")
+					&& code.get(at + 2).getOpcode() == Opcodes.RETURN;
+		}
+		return at + 1 < code.size()
+				&& call(code.get(at), Opcodes.INVOKEVIRTUAL, shape, "createPortalBlocks", "()V")
+				&& code.get(at + 1).getOpcode() == Opcodes.RETURN;
 	}
 
 	private static List<AbstractInsnNode> code(MethodNode method) {
