@@ -348,6 +348,10 @@ public final class ForbricMixinService
 		// name (NeoForge's ShaderInstance reads its id with ResourceLocation.parse where vanilla called
 		// ResourceLocation.withDefaultNamespace) names the carrier's call, proved from its own code.
 		MixinRenamedCall.adapt(node, this::mergedBaseNodeWithCode);
+		// …and fabric-item-api-v1's four enchanting redirects, written against Enchantment.canEnchant/isPrimaryItem,
+		// redirect the stack-side check NeoForge's patch put in those hosts instead (supportsEnchantment /
+		// canApplyAtEnchantingTable), with the handler wrapped so its canBeEnchantedWith call still runs.
+		FabricItemApiMixinAdapter.adapt(node, this::mergedBaseNodeWithCode);
 		// …and any structurally proven @WrapOperation whose call the carrier reordered or widened is wrapped, so it binds
 		// to the merged call and its handler still receives the arguments it was written for (never a @Redirect: it
 		// would replace the carrier's call).
