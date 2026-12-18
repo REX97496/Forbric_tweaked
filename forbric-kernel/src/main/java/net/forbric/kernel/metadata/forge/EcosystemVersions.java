@@ -19,8 +19,10 @@ package net.forbric.kernel.metadata.forge;
 import java.io.InputStream;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
@@ -57,6 +59,13 @@ public final class EcosystemVersions {
 
 	private static final Map<String, String> PROVIDED = new LinkedHashMap<>();
 
+	/**
+	 * One warning per distinct unsatisfied requirement. Discovery parses the same mod jar several times
+	 * (directory scan, nested candidate, remapped copy), and the audit runs on every parse; without this the
+	 * same requirement was reported here up to six times per boot. Cleared with {@link #PROVIDED}.
+	 */
+	private static final Set<String> REPORTED = new LinkedHashSet<>();
+
 	private EcosystemVersions() {
 	}
 
@@ -64,6 +73,14 @@ public final class EcosystemVersions {
 	static void reset() {
 		synchronized (PROVIDED) {
 			PROVIDED.clear();
+			REPORTED.clear();
+		}
+	}
+
+	/** True the first time this exact requirement is audited against this provided version. */
+	static boolean firstReport(String modId, String depId, String range, String have) {
+		synchronized (PROVIDED) {
+			return REPORTED.add(modId + "|" + depId + "|" + range + "|" + have);
 		}
 	}
 
@@ -154,6 +171,7 @@ public final class EcosystemVersions {
 				String have = provided(dep.getModId());
 				if (have == null) continue; // not an ecosystem we claim to provide — not ours to judge
 				if (ForgeVersionRange.satisfies(dep.getVersionRange(), have)) continue;
+				if (!firstReport(mod.getModId(), dep.getModId(), dep.getVersionRange(), have)) continue;
 
 				ForbricLog.warn("[Forbric/Versions] %s requires %s %s but this instance provides %s (%s) — it is "
 						+ "being loaded anyway, and a genuine loader would have refused; expect it to fail on "

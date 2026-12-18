@@ -17,7 +17,9 @@
 package net.forbric.kernel.metadata.forge;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
@@ -94,6 +96,16 @@ class EcosystemVersionsTest {
 				carrier("a.jar", "META-INF/neoforge.mods.toml", "neoforge", "26.2.0.7-beta"),
 				carrier("b.jar", "META-INF/neoforge.mods.toml", "neoforge", "1.0.0")));
 		assertEquals("26.2.0.7-beta", EcosystemVersions.provided("neoforge"));
+	}
+
+	/** Repeated parses of one jar must not repeat the same requirement warning. */
+	@Test
+	void oneRequirementIsReportedOnlyOnceUntilReset() {
+		assertTrue(EcosystemVersions.firstReport("sodium", "neoforge", "[21.1.262,)", "21.1.249"));
+		assertFalse(EcosystemVersions.firstReport("sodium", "neoforge", "[21.1.262,)", "21.1.249"));
+		assertTrue(EcosystemVersions.firstReport("fabric_api_base", "neoforge", "[21.1.262,)", "21.1.249"));
+		EcosystemVersions.reset();
+		assertTrue(EcosystemVersions.firstReport("sodium", "neoforge", "[21.1.262,)", "21.1.249"));
 	}
 
 	private Path carrier(String name, String manifestPath, String modId, String version) throws Exception {
