@@ -99,7 +99,15 @@ public final class TooltipOrderScrapeInjector implements ClassTransformer {
 		MethodNode dispatcher = find(node, METHOD, DESC);
 		MethodNode body = find(node, RENAMED, DESC);
 		if (dispatcher == null) {
-			ForbricLog.warn("[Forbric/TooltipOrder] %s has no %s%s — the seam has drifted", className, METHOD, DESC);
+			if (body == null) {
+				// 1.21.1 has no component tooltip pipeline at all: ItemStack has neither addDetailsToTooltip nor
+				// addDetailsToTooltipComponents, and the component order lives inline in getTooltipLines. There is
+				// nothing for Fabric's scraper to read, so this is not drift.
+				ForbricLog.info("[Forbric/TooltipOrder] %s has no component tooltip pipeline (no %s); fabric-item-api's "
+						+ "tooltip-order registry has no component order to scrape on this base", className, METHOD);
+			} else {
+				ForbricLog.warn("[Forbric/TooltipOrder] %s has no %s%s — the seam has drifted", className, METHOD, DESC);
+			}
 			return classBytes;
 		}
 		if (readsAnyComponent(dispatcher)) return classBytes;    // a rebuilt base, or a second pass

@@ -479,6 +479,13 @@ public final class CommonNetworkInteropInjector implements ClassTransformer {
 					ForbricLog.info("[Forbric/Net] letting minecraft:register reach BOTH stacks at %s.%s, Fabric first — "
 							+ "NeoForge's override answered it alone and returned, and Fabric's server treats the first "
 							+ "register as the whole declaration", className, HANDLE_PAYLOAD);
+				} else if (!callsNeoInitialChannels(m)) {
+					// 1.21.1's NeoForge never had the early-exit branch this splice repairs: handleCustomPayload does
+					// not call sendInitialListeningChannels at all and does not swallow minecraft:register. Say so
+					// once, at INFO, instead of claiming a drift that is only the newer shape being absent.
+					ForbricLog.info("[Forbric/Net] %s.%s on this base never calls NeoForge's %s and does not swallow "
+							+ "minecraft:register; the Fabric-first super splice does not apply", className, HANDLE_PAYLOAD,
+							NEO_SEND_INITIAL_CHANNELS);
 				} else {
 					ForbricLog.warn("[Forbric/Net] %s.%s no longer swallows minecraft:register the way this fix "
 							+ "expects; leaving it alone", className, HANDLE_PAYLOAD);
@@ -927,6 +934,16 @@ public final class CommonNetworkInteropInjector implements ClassTransformer {
 		}
 		if (patched) bumpStack(m, 3);
 		return patched;
+	}
+
+	/** Whether this method calls NeoForge's sendInitialListeningChannels at all — the seam the splice needs. */
+	private static boolean callsNeoInitialChannels(MethodNode m) {
+		for (AbstractInsnNode insn = m.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+			if (insn.getOpcode() != Opcodes.INVOKESTATIC) continue;
+			MethodInsnNode call = (MethodInsnNode) insn;
+			if (call.name.equals(NEO_SEND_INITIAL_CHANNELS) && call.owner.startsWith(NEO_PACKAGE)) return true;
+		}
+		return false;
 	}
 
 	/** The next node that is a real instruction — labels, frames and line numbers all report opcode -1. */
