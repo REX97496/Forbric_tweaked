@@ -1178,7 +1178,7 @@ public final class ForbricMergedBaseCompatTransformer implements ClassTransforme
 		ctor.maxStack = 4;
 		ctor.maxLocals = 1;
 		node.methods.add(ctor);
-		ForbricLog.warn("[Forbric/MergedBaseCompat] ClientPlayerNetworkEvent$LoggingIn.<init>() — 1 constructor added: "
+		ForbricLog.info("[Forbric/MergedBaseCompat] ClientPlayerNetworkEvent$LoggingIn.<init>() — 1 constructor added: "
 				+ "Forge's bus reflects over this event and only the 3-arg form exists, so computing its listener list "
 				+ "threw NoSuchMethodException, ForgeMod never constructed, and connecting to a server disconnected on "
 				+ "the missing forge:ingredient_serializers registry");
@@ -1756,7 +1756,7 @@ public final class ForbricMergedBaseCompatTransformer implements ClassTransforme
 		bridge.maxStack = 1;
 		bridge.maxLocals = 1;
 		node.methods.add(bridge);
-		ForbricLog.warn("[Forbric/MergedBaseCompat] added Forge FluidType bridge to %s",
+		ForbricLog.info("[Forbric/MergedBaseCompat] added Forge FluidType bridge to %s",
 				node.name.replace('/', '.'));
 		return true;
 	}
@@ -1789,7 +1789,7 @@ public final class ForbricMergedBaseCompatTransformer implements ClassTransforme
 		if (!inserted) return false;
 
 		clinit.maxStack = Math.max(clinit.maxStack, 2);
-		ForbricLog.warn("[Forbric/MergedBaseCompat] initialized Forge KeyMapping lookup on merged client base");
+		ForbricLog.info("[Forbric/MergedBaseCompat] initialized Forge KeyMapping lookup on merged client base");
 		return true;
 	}
 
@@ -1841,7 +1841,7 @@ public final class ForbricMergedBaseCompatTransformer implements ClassTransforme
 		}
 		if (!changed) return false;
 
-		ForbricLog.warn("[Forbric/MergedBaseCompat] routed KeyMapping.click to the populated (NeoForge) key lookup "
+		ForbricLog.info("[Forbric/MergedBaseCompat] routed KeyMapping.click to the populated (NeoForge) key lookup "
 				+ "— the merge left it reading the Forge-side MAP, which is never written, so every consumeClick key "
 				+ "(inventory/chat/command/drop) was dead");
 		return true;
@@ -2792,7 +2792,7 @@ public final class ForbricMergedBaseCompatTransformer implements ClassTransforme
 			clinit.instructions.insert(assign);
 			clinit.maxStack = Math.max(clinit.maxStack, 1);
 
-			ForbricLog.warn("[Forbric/MergedBaseCompat] %s.%s is a logger the merge left with no assignment, so it "
+			ForbricLog.info("[Forbric/MergedBaseCompat] %s.%s is a logger the merge left with no assignment, so it "
 					+ "was null forever and whichever branch reads it threw instead of logging. It is now "
 					+ "initialised.", node.name.replace('/', '.'), field.name);
 			changed = true;
@@ -2986,7 +2986,7 @@ public final class ForbricMergedBaseCompatTransformer implements ClassTransforme
 		addSetKeyModifierAndCode(node);
 		int mirrored = mirrorForgeConstructorsIntoTheLiveFields(node);
 
-		ForbricLog.warn("[Forbric/MergedBaseCompat] gave KeyMapping its MinecraftForge accessors back and pointed "
+		ForbricLog.info("[Forbric/MergedBaseCompat] gave KeyMapping its MinecraftForge accessors back and pointed "
 				+ "them at the NeoForge state the game actually reads — the merge kept both ecosystems' fields but "
 				+ "only one side's accessors, and the other side's fields are read by nothing (%d constructor(s) "
 				+ "also mirrored)", mirrored);
@@ -3255,7 +3255,7 @@ public final class ForbricMergedBaseCompatTransformer implements ClassTransforme
 		}
 		if (!changed) return false;
 
-		ForbricLog.warn("[Forbric/MergedBaseCompat] routed %s's block-placement hook to NeoForge — the merged "
+		ForbricLog.info("[Forbric/MergedBaseCompat] routed %s's block-placement hook to NeoForge — the merged "
 				+ "Level.capturedBlockSnapshots holds NeoForge BlockSnapshots, so MinecraftForge's hook threw "
 				+ "ClassCastException on every block placed", node.name.replace('/', '.'));
 		return true;
@@ -3292,7 +3292,7 @@ public final class ForbricMergedBaseCompatTransformer implements ClassTransforme
 		}
 		if (!changed) return false;
 
-		ForbricLog.warn("[Forbric/MergedBaseCompat] creative-tab output now SKIPS empty stacks instead of throwing "
+		ForbricLog.info("[Forbric/MergedBaseCompat] creative-tab output now SKIPS empty stacks instead of throwing "
 				+ "— NeoForge won CreativeModeTab.buildContents on the merged base and its stricter contract was "
 				+ "aborting the whole creative menu for MinecraftForge mods (Macaw's Bridges)");
 		return true;
@@ -3379,7 +3379,7 @@ public final class ForbricMergedBaseCompatTransformer implements ClassTransforme
 		store.add(new FieldInsnNode(Opcodes.PUTFIELD, node.name, "outboundProtocol", protocolInfo));
 		setup.instructions.insert(store);
 		setup.maxStack = Math.max(setup.maxStack, 2);
-		ForbricLog.warn("[Forbric/MergedBaseCompat] Connection.setupOutboundProtocol now updates MinecraftForge's "
+		ForbricLog.info("[Forbric/MergedBaseCompat] Connection.setupOutboundProtocol now updates MinecraftForge's "
 				+ "outboundProtocol — the merge dropped the lambda that did, so a client Connection reported HANDSHAKING "
 				+ "forever and every Forge channel send from the client threw");
 		return true;
