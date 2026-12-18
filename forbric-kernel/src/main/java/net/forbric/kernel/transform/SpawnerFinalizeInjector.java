@@ -25,7 +25,10 @@ import net.forbric.api.CompatibilityFinding;
 import net.forbric.api.CompatibilityFindings;
 import net.forbric.kernel.util.ForbricLog;
 
-/** Adds the caller's proven ValueInput to the spawner hook; register after the legacy merged-base repair. */
+/**
+ * Adds the caller's proven entity data to the spawner hook: ValueInput on 26.2, and the CompoundTag the entity
+ * was loaded from on 1.21.1; register after the legacy merged-base repair.
+ */
 public final class SpawnerFinalizeInjector implements ClassTransformer {
 	static final String PROPERTY = "forbric.spawnerFinalize";
 	private static boolean enabled() { return !"off".equalsIgnoreCase(System.getProperty(PROPERTY, "on")); }
@@ -40,6 +43,11 @@ public final class SpawnerFinalizeInjector implements ClassTransformer {
 			+ "Lnet/minecraft/world/level/storage/ValueInput;Lnet/minecraft/world/level/BaseSpawner;)"
 			+ "Lnet/minecraftforge/event/entity/living/MobSpawnEvent$FinalizeSpawn;";
 	static final String INPUT = "Lnet/minecraft/world/level/storage/ValueInput;";
+	/** 1.21.1 has no ValueInput: its entity loader and Forge spawner hook both take the loaded CompoundTag. */
+	static final String TAG_INPUT = "Lnet/minecraft/nbt/CompoundTag;";
+	static final String SPAWN_DATA = "net/minecraft/world/level/SpawnData";
+	static final String GET_ENTITY_TO_SPAWN = "getEntityToSpawn";
+	static final String GET_ENTITY_TO_SPAWN_DESC = "()" + TAG_INPUT;
 	static final String OLD_DESC = "(Lnet/minecraft/world/entity/Mob;Lnet/minecraft/world/level/ServerLevelAccessor;"
 			+ "Lnet/minecraft/world/DifficultyInstance;Lnet/minecraft/world/entity/EntitySpawnReason;"
 			+ "Lnet/minecraft/world/entity/SpawnGroupData;Lnet/neoforged/neoforge/common/extensions/IOwnedSpawner;Z)"
@@ -54,6 +62,7 @@ public final class SpawnerFinalizeInjector implements ClassTransformer {
 	static final String TYPE_ALTERNATIVE = "Lnet/minecraft/world/entity/MobSpawnType;";
 	static final String OLD_DESC_LEGACY = OLD_DESC.replace(REASON_TYPES, TYPE_ALTERNATIVE);
 	static final String NEW_DESC_LEGACY = OLD_DESC_LEGACY.replace(")", INPUT + ")");
+	static final String NEW_DESC_LEGACY_TAG = OLD_DESC_LEGACY.replace(")", TAG_INPUT + ")");
 	static final String CREATE_DESC = "(Lnet/minecraft/util/ProblemReporter;Lnet/minecraft/core/HolderLookup$Provider;"
 			+ "Lnet/minecraft/nbt/CompoundTag;)" + INPUT;
 	static final String ENTITY_LOAD_DESC = "(" + INPUT + "Lnet/minecraft/world/level/Level;"
@@ -62,12 +71,12 @@ public final class SpawnerFinalizeInjector implements ClassTransformer {
 	@Override public String name() { return "forbric-spawner-finalize-input"; }
 	@Override public AnchorSet anchors() {
 		if (!enabled()) return AnchorSet.scanned("spawner input repair explicitly disabled with -D" + PROPERTY + "=off");
-		// HEDGE, not REQUIRED: 1.21.1 has no net.minecraft.world.level.storage.ValueInput — the type does not exist on
-		// this line, so there is no input to supply — and MinecraftForge's spawner listeners are already reached through
-		// the kernel redirect of NeoForge's own finalizeMobSpawnSpawner call.
+		// HEDGE, not REQUIRED: a base with no recognized input shape is declined with a finding instead of guessing.
+		// 26.2 supplies ValueInput from TagValueInput.create; 1.21.1 has no ValueInput and supplies the CompoundTag
+		// produced by SpawnData.getEntityToSpawn, the same tag EntityType.loadEntityRecursive hydrated the mob from.
 		return AnchorSet.of(new AnchorSet.Anchor(TARGET, AnchorSet.Severity.HEDGE,
-				"if a base declares ValueInput, Forge spawner listeners need the real one before mob initialization; "
-						+ "1.21.1 has no ValueInput type and reaches them through the redirected finalize hook"));
+				"spawner listeners need the caller's real entity input before mob initialization: ValueInput on 26.2, "
+						+ "the loaded CompoundTag on 1.21.1"));
 	}
 
 	@Override public byte[] transform(String className, byte[] bytes, TransformContext context) {
@@ -84,7 +93,8 @@ public final class SpawnerFinalizeInjector implements ClassTransformer {
 		int count = 0;
 		for (AbstractInsnNode instruction : host.instructions) {
 			if (!(instruction instanceof MethodInsnNode call) || !call.name.equals("finalizeMobSpawnSpawner")) continue;
-			if (call.owner.equals(RUNTIME) && (call.desc.equals(NEW_DESC) || call.desc.equals(NEW_DESC_LEGACY))) return bytes;
+			if (call.owner.equals(RUNTIME) && (call.desc.equals(NEW_DESC) || call.desc.equals(NEW_DESC_LEGACY)
+					|| call.desc.equals(NEW_DESC_LEGACY_TAG))) return bytes;
 			if (call.owner.equals(RUNTIME) || call.owner.equals(NEO)) { target = call; count++; }
 		}
 		if (count != 1 || target.getOpcode() != Opcodes.INVOKESTATIC || target.itf
@@ -92,15 +102,20 @@ public final class SpawnerFinalizeInjector implements ClassTransformer {
 			return declined(bytes, "expected exactly one descriptor-matching native or legacy hook");
 		}
 		if (nextReal(target) == null || nextReal(target).getOpcode() != Opcodes.POP) return declined(bytes, "the native event result is no longer discarded at this caller");
+		boolean legacyTag = target.desc.equals(OLD_DESC_LEGACY);
 		int inputSlot;
-		try { inputSlot = inputSlot(node.name, host, target); }
+		try { inputSlot = legacyTag ? tagSlot(node.name, host, target) : inputSlot(node.name, host, target); }
 		catch (AnalyzerException malformed) { return declined(bytes, "cannot establish the caller's data flow: " + malformed.getMessage()); }
-		if (inputSlot < 0) return declined(bytes, "no unique live ValueInput from TagValueInput.create reaches the hook");
+		if (inputSlot < 0) return declined(bytes, legacyTag
+				? "no unique live CompoundTag from SpawnData.getEntityToSpawn reaches the hook"
+				: "no unique live ValueInput from TagValueInput.create reaches the hook");
 		host.instructions.insertBefore(target, new VarInsnNode(Opcodes.ALOAD, inputSlot));
-		target.owner = RUNTIME; target.desc = target.desc.replace(")", INPUT + ")");
+		target.owner = RUNTIME; target.desc = legacyTag ? NEW_DESC_LEGACY_TAG : NEW_DESC;
 		host.maxStack++;
 		ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS); node.accept(writer);
-		ForbricLog.info("[Forbric/Spawner] finalization now supplies the proven ValueInput before both event families decide");
+		ForbricLog.info(legacyTag
+				? "[Forbric/Spawner] finalization now supplies the loaded entity CompoundTag before both event families decide"
+				: "[Forbric/Spawner] finalization now supplies the proven ValueInput before both event families decide");
 		return writer.toByteArray();
 	}
 
@@ -134,6 +149,23 @@ public final class SpawnerFinalizeInjector implements ClassTransformer {
 		int found = -1;
 		for (int slot = 0; slot < atCall.getLocals(); slot++) {
 			if (producer(host, frames, atCall.getLocal(slot)) != inputCreated) continue;
+			if (found >= 0) return -1;
+			found = slot;
+		}
+		return found;
+	}
+
+	/** 1.21.1: find the one live local holding the CompoundTag produced by {@code SpawnData.getEntityToSpawn()}. */
+	private static int tagSlot(String owner, MethodNode host, MethodInsnNode target) throws AnalyzerException {
+		Frame<SourceValue>[] frames = new Analyzer<>(new SourceInterpreter()).analyze(owner, host);
+		Frame<SourceValue> atCall = frames[host.instructions.indexOf(target)];
+		if (atCall == null) return -1;
+		int found = -1;
+		for (int slot = 0; slot < atCall.getLocals(); slot++) {
+			MethodInsnNode produced = producer(host, frames, atCall.getLocal(slot));
+			if (produced == null || produced.getOpcode() != Opcodes.INVOKEVIRTUAL || produced.itf
+					|| !produced.owner.equals(SPAWN_DATA) || !produced.name.equals(GET_ENTITY_TO_SPAWN)
+					|| !produced.desc.equals(GET_ENTITY_TO_SPAWN_DESC)) continue;
 			if (found >= 0) return -1;
 			found = slot;
 		}

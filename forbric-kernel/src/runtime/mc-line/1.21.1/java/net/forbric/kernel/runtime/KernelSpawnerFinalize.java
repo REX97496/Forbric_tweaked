@@ -20,6 +20,7 @@ import java.util.List;
 
 import net.forbric.api.CompatibilityFinding;
 import net.forbric.api.CompatibilityFindings;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.Mob;
@@ -41,6 +42,8 @@ import net.neoforged.neoforge.event.entity.living.FinalizeSpawnEvent;
  * setSpawnCancelled prevents the later world insertion. The previous adapter conflated these and posted Forge
  * only after NeoForge had already initialized the mob. Calling Neo's native hook with initialize=false posts
  * its event without initializing, leaving a single finalization point after both families have decided.
+ * On 1.21.1 the entity data is the CompoundTag the mob was loaded from (there is no ValueInput on this line),
+ * and ForgeEventFactory.onFinalizeSpawnSpawner takes that tag directly.
  */
 public final class KernelSpawnerFinalize {
 
@@ -51,20 +54,55 @@ public final class KernelSpawnerFinalize {
 	public static FinalizeSpawnEvent finalizeMobSpawnSpawner(Mob mob, ServerLevelAccessor level,
 			DifficultyInstance difficulty, MobSpawnType reason, SpawnGroupData data, IOwnedSpawner spawner,
 			boolean flag) {
-		finding("spawner-finalize-input", true, "The spawner call site did not supply its ValueInput; Forge finalization was not dispatched.");
+		finding("spawner-finalize-input", true, "The spawner call site did not supply its loaded entity CompoundTag; Forge finalization was not dispatched.");
 		return EventHooks.finalizeMobSpawnSpawner(mob, level, difficulty, reason, data, spawner, flag);
 	}
 
-	/*
-	 * 1.21.1 has no net.minecraft.world.level.storage.ValueInput: the ValueInput/ValueOutput pair replaced
-	 * CompoundTag only in 26.x, and ForgeEventFactory.onFinalizeSpawnSpawner on this line still takes the
-	 * CompoundTag the entity was hydrated from. The eight-argument overload existed solely to accept that
-	 * ValueInput, so it does not exist here. The transformer that would have redirected the merged spawner
-	 * call into it looks for the 26.x descriptor and therefore never fires on this line.
-	 *
-	 * WHAT THIS COSTS: a MinecraftForge listener to MobSpawnEvent.FinalizeSpawn is not dispatched from the
-	 * BaseSpawner path on 1.21.1, and a Forge listener cannot veto or rewrite a spawner's spawn data.
+	/**
+	 * The added argument is loaded from the caller's verified {@code SpawnData.getEntityToSpawn()} local, the
+	 * same CompoundTag {@code EntityType.loadEntityRecursive} hydrated the mob from.
 	 */
+	public static FinalizeSpawnEvent finalizeMobSpawnSpawner(Mob mob, ServerLevelAccessor level,
+			DifficultyInstance difficulty, MobSpawnType reason, SpawnGroupData data, IOwnedSpawner spawner,
+			boolean initialize, CompoundTag entityTag) {
+		if (entityTag == null || !(spawner instanceof BaseSpawner base) || reason != MobSpawnType.SPAWNER) {
+			finding("spawner-finalize-input", true,
+					"The spawner supplied a null entity tag, a non-BaseSpawner owner, or a non-SPAWNER reason; Forge finalization was not dispatched.");
+			return EventHooks.finalizeMobSpawnSpawner(mob, level, difficulty, reason, data, spawner, initialize);
+		}
+		FinalizeSpawnEvent neo = EventHooks.finalizeMobSpawnSpawner(mob, level, difficulty, reason, data, spawner, false);
+		if (neo == null) {
+			finding("spawner-finalize-event", true, "NeoForge's event hook returned null instead of a finalization event; no second initialization was attempted.");
+			return null;
+		}
+		if (neo.isCanceled()) return neo;
+
+		// Do not catch a listener failure and pretend its decisions were successfully applied.
+		// Native spawnCancelled vetoes world insertion, NOT initialization. Preserve a Neo veto even if a
+		// later Forge listener clears the shared mob flag; do not suppress either family's finalization event.
+		boolean neoSpawnVeto = neo.isSpawnCancelled();
+		MobSpawnEvent.FinalizeSpawn forge;
+		try {
+			forge = ForgeEventFactory.onFinalizeSpawnSpawner(mob, level, neo.getDifficulty(), neo.getSpawnData(), entityTag, base);
+		} finally {
+			if (neoSpawnVeto) mob.setSpawnCancelled(true);
+		}
+		if (forge == null || forge.isCanceled()) {
+			neo.setCanceled(true); // skip finalization; do not upgrade this to a veto of world insertion
+			return neo;
+		}
+		if (forge.getSpawnTag() != entityTag) {
+			// Neither native BaseSpawner caller consumes a replacement tag after the entity has been loaded.
+			finding("spawner-finalize-tag-replacement", CompatibilityFinding.Confidence.RESOLVED, false,
+					"A Forge listener replaced the spawner's CompoundTag after entity loading; both native callers leave that replacement unused, and the bridge preserves the same behavior.");
+		}
+		neo.setDifficulty(forge.getDifficulty());
+		neo.setSpawnData(forge.getSpawnData());
+		if (initialize) {
+			mob.finalizeSpawn(level, neo.getDifficulty(), neo.getSpawnType(), neo.getSpawnData());
+		}
+		return neo;
+	}
 
 	private static void finding(String id, boolean required, String detail) {
 		finding(id, CompatibilityFinding.Confidence.CONFIRMED, required, detail);
