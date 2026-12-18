@@ -1172,9 +1172,14 @@ public final class ForbricMixinService
 		// reported as partial (fabric-lifecycle-events-v1=1 unattached handler across 18 mixins), not fatal; a player who
 		// wants the old behaviour back can ask for it:
 		// -Dforbric.suppressMixins=fabric-lifecycle-events-v1.mixins.json:*,fabric-lifecycle-events-v1.client.mixins.json:*
-		m.put("fabric-biome-api-v1.mixins.json",
-				"the biome sources keep a hook whose backing field is never assigned, and opening a world then"
-				+ " died with NullPointerException in TheEndBiomeSource.fabric_modifyBiomeSet (overrides null)");
+		// fabric-biome-api-v1.mixins.json was turned off here because "the biome sources keep a hook whose backing
+		// field is never assigned, and opening a world then died with NullPointerException in
+		// TheEndBiomeSource.fabric_modifyBiomeSet (overrides null)". Re-measured on Round 258 and no longer off: the
+		// remapped mixins bind to the merged TheEndBiomeSource (constructor <init>(Holder x5), create(HolderGetter) and
+		// getNoiseBiome all resolve; 10 more handlers checked for intermediary calls, none left out), a cold boot joins
+		// the world and shuts down cleanly with no NullPointerException and no biome mixin warning, and the 4 partial
+		// mods stay the same while the biome config is served by default. A player who wants the old behaviour back
+		// can ask for it: -Dforbric.suppressMixins=fabric-biome-api-v1.mixins.json:*
 		DISABLED_GUEST_CONFIGS = java.util.Collections.unmodifiableMap(m);
 	}
 
