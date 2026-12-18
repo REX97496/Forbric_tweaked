@@ -442,6 +442,12 @@ public final class ForbricMixinService
 		// LivingEntityMixin injects into the dead LivingEntity.trapdoorUsableAsLadder and is re-pointed at the live
 		// TrapDoorBlock.isLadder(BlockState, LevelReader, BlockPos, LivingEntity) that CommonHooks.isLivingOnLadder calls.
 		FabricBlockApiMixinAdapter.adapt(node, this::mergedBaseNodeWithCode);
+		// …and fabric-particles-v1's ParticleManagerAccessor asks for an Int2ObjectMap factories field the merged
+		// ParticleEngine no longer has (providers is a Map keyed by Identifier; the factory registry already goes
+		// through ParticleEngine.register), and its BlockDustParticleMixin ends a @ModifyVariable slice at
+		// BlockState.is(Block), which the merged TerrainParticle constructor replaced with
+		// IClientBlockExtensions.of(state).areBreakingParticlesTinted(state, level, pos).
+		FabricParticlesMixinAdapter.adapt(node, this::mergedBaseNodeWithCode);
 		// …and fabric-block-view-api-v2's ChunkRendererRegionBuilderMixin @Inject pair names the vanilla 2-arg
 		// RenderRegionCache.createRegion, which NeoForge's patch turned into a delegate; the body (the @Local(ordinal=1)
 		// ChunkInfo loop call to renderChunk and the final RETURN) is in createRegion(Level, SectionPos, boolean), so
