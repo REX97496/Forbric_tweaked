@@ -437,6 +437,11 @@ public final class ForbricMixinService
 		// its RETURN @Inject and its render @Redirect; the body and the 10-arg renderBatched call are in the 5-arg
 		// compile(SectionPos, RenderChunkRegion, VertexSorting, SectionBufferBuilderPack, List) overload.
 		FabricIndigoSectionBuilderMixinAdapter.adapt(node, this::mergedBaseNodeWithCode);
+		// …and fabric-block-api-v1's ChunkSectionMixin redirects BlockState.isAir in LevelChunkSection.setBlockState
+		// (merged calls isEmpty, whose NeoForge default is the same AIR/CAVE_AIR/VOID_AIR check), while its
+		// LivingEntityMixin injects into the dead LivingEntity.trapdoorUsableAsLadder and is re-pointed at the live
+		// TrapDoorBlock.isLadder(BlockState, LevelReader, BlockPos, LivingEntity) that CommonHooks.isLivingOnLadder calls.
+		FabricBlockApiMixinAdapter.adapt(node, this::mergedBaseNodeWithCode);
 		// …and fabric-block-view-api-v2's ChunkRendererRegionBuilderMixin @Inject pair names the vanilla 2-arg
 		// RenderRegionCache.createRegion, which NeoForge's patch turned into a delegate; the body (the @Local(ordinal=1)
 		// ChunkInfo loop call to renderChunk and the final RETURN) is in createRegion(Level, SectionPos, boolean), so
