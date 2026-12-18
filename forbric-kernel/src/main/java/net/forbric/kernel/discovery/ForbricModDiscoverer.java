@@ -22,7 +22,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
+import java.util.jar.JarInputStream;
 import java.util.jar.Manifest;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
@@ -211,7 +213,32 @@ public final class ForbricModDiscoverer {
 		}
 
 		return ForgeMetadataMapper.toDiscoveredMods(toml, jarVersion, source, accessTransformers,
-				manifestMixins, config -> jar.getEntry(config) != null, ecosystem);
+				manifestMixins, config -> jar.getEntry(config) != null,
+				config -> nestedJarCarries(jar, config), ecosystem);
+	}
+
+	/**
+	 * Whether a jarjar wrapper's declared mixin config lives inside one of the jars it nests rather than at its
+	 * own root. Sodium's NeoForge build is shaped this way: the outer jar declares both mixin configs in its
+	 * toml, but only the nested mod jar contains them. The nested jar is discovered in its own right, so the
+	 * outer copy is dropped quietly instead of warning once per discovery pass.
+	 */
+	static boolean nestedJarCarries(JarFile jar, String config) {
+		var entries = jar.entries();
+		while (entries.hasMoreElements()) {
+			ZipEntry entry = entries.nextElement();
+			String name = entry.getName();
+			if (entry.isDirectory() || !name.endsWith(".jar")) continue;
+			if (!name.startsWith("META-INF/jarjar/") && !name.startsWith("META-INF/jars/")) continue;
+			try (JarInputStream nested = new JarInputStream(jar.getInputStream(entry))) {
+				for (JarEntry child = nested.getNextJarEntry(); child != null; child = nested.getNextJarEntry()) {
+					if (child.getName().equals(config)) return true;
+				}
+			} catch (IOException unreadable) {
+				// An unreadable nested jar is no evidence that it carries the config; keep looking at the rest.
+			}
+		}
+		return false;
 	}
 
 	private static String manifestVersion(Manifest manifest) {

@@ -22,6 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.ByteArrayOutputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -30,6 +31,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.jar.Attributes;
+import java.util.jar.JarFile;
 import java.util.jar.JarOutputStream;
 import java.util.jar.Manifest;
 import java.util.zip.ZipEntry;
@@ -206,6 +208,49 @@ class ForbricModDiscovererTest {
 		assertNotNull(forge);
 		assertTrue(forge.getMixinConfigs().contains("multimixin.mixins.json"), "present config kept");
 		assertFalse(forge.getMixinConfigs().contains("multimixin.neoforge.mixins.json"), "absent config dropped");
+	}
+
+	@Test
+	void aConfigCarriedOnlyInANestedJarIsLeftForThatJarToDeclare(@TempDir Path dir) throws Exception {
+		// Sodium's NeoForge jar is a jarjar wrapper: its toml declares both configs, but only the nested mod jar
+		// contains them. The nested jar is discovered itself, so the wrapper's copy is dropped quietly instead
+		// of warning once per discovery pass.
+		ByteArrayOutputStream nestedBytes = new ByteArrayOutputStream();
+		try (JarOutputStream nested = new JarOutputStream(nestedBytes)) {
+			nested.putNextEntry(new ZipEntry("nestedlib.mixins.json"));
+			nested.write("{ \"package\": \"com.example.mixin\" }".getBytes(StandardCharsets.UTF_8));
+			nested.closeEntry();
+		}
+		String toml = "modLoader=\"javafml\"\n"
+				+ "loaderVersion=\"[4,)\"\n"
+				+ "[[mods]]\n"
+				+ "modId=\"wrapper\"\n"
+				+ "version=\"1.0.0\"\n"
+				+ "[[mixins]]\n"
+				+ "config=\"nestedlib.mixins.json\"\n"
+				+ "[[mixins]]\n"
+				+ "config=\"missing.mixins.json\"\n";
+		Path jarPath = dir.resolve("wrapper.jar");
+		Manifest manifest = new Manifest();
+		manifest.getMainAttributes().put(Attributes.Name.MANIFEST_VERSION, "1.0");
+		try (JarOutputStream out = new JarOutputStream(Files.newOutputStream(jarPath), manifest)) {
+			out.putNextEntry(new ZipEntry("META-INF/neoforge.mods.toml"));
+			out.write(toml.getBytes(StandardCharsets.UTF_8));
+			out.closeEntry();
+			out.putNextEntry(new ZipEntry("META-INF/jarjar/nestedlib.jar"));
+			out.write(nestedBytes.toByteArray());
+			out.closeEntry();
+		}
+
+		DiscoveredMod wrapper = byId(new ForbricModDiscoverer().discoverJar(jarPath), "wrapper");
+		assertNotNull(wrapper);
+		assertFalse(wrapper.getMixinConfigs().contains("nestedlib.mixins.json"),
+				"the nested jar declares it, not the wrapper");
+		assertFalse(wrapper.getMixinConfigs().contains("missing.mixins.json"));
+		try (JarFile outer = new JarFile(jarPath.toFile())) {
+			assertTrue(ForbricModDiscoverer.nestedJarCarries(outer, "nestedlib.mixins.json"));
+			assertFalse(ForbricModDiscoverer.nestedJarCarries(outer, "missing.mixins.json"));
+		}
 	}
 
 	/**

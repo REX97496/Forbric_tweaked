@@ -76,6 +76,21 @@ public final class ForgeMetadataMapper {
 	public static List<DiscoveredMod> toDiscoveredMods(ForgeModsToml toml, String jarVersion, String source,
 			List<String> accessTransformers, List<String> extraMixinConfigs,
 			java.util.function.Predicate<String> mixinConfigPresent, Ecosystem ecosystem) {
+		return toDiscoveredMods(toml, jarVersion, source, accessTransformers, extraMixinConfigs, mixinConfigPresent,
+				config -> false, ecosystem);
+	}
+
+	/**
+	 * @param mixinConfigInNestedJar some NeoForge jars are thin jarjar wrappers: their toml declares mixins that
+	 *                               live in a jar nested under {@code META-INF/jarjar/}. Those nested jars are
+	 *                               discovered and declared on their own, so the wrapper's copy is dropped
+	 *                               quietly; without this distinction every boot repeated the warning as if
+	 *                               the mixins had been lost.
+	 */
+	public static List<DiscoveredMod> toDiscoveredMods(ForgeModsToml toml, String jarVersion, String source,
+			List<String> accessTransformers, List<String> extraMixinConfigs,
+			java.util.function.Predicate<String> mixinConfigPresent,
+			java.util.function.Predicate<String> mixinConfigInNestedJar, Ecosystem ecosystem) {
 		List<String> declared = new ArrayList<>(toml.getMixinConfigs());
 		for (String config : extraMixinConfigs) {
 			if (!declared.contains(config)) declared.add(config);
@@ -85,6 +100,9 @@ public final class ForgeMetadataMapper {
 		for (String config : declared) {
 			if (mixinConfigPresent.test(config)) {
 				mixinConfigs.add(config);
+			} else if (mixinConfigInNestedJar.test(config)) {
+				ForbricLog.debug("[Forbric] declared mixin config '%s' is carried by a nested jar of %s — that jar "
+						+ "declares it itself", config, source);
 			} else {
 				ForbricLog.warn("[Forbric] dropping declared mixin config '%s' - not present in %s%n", config, source);
 			}
