@@ -180,9 +180,38 @@ public final class ForbricFuelValues {
 	 */
 	public static int itemBurnTime(ItemStack stack, int base, RecipeType<?> type, ForbricFuelValues fuel) {
 		installFabricFuels();
-		// ItemStack.getBurnTime(RecipeType) exists on BOTH lines and is where the event is posted natively,
-		// so the arbitration happens inside it and this bridge does not have to name the event constructor
-		// -- which differs between lines and broke the 26.2 build when this method built the event itself.
+		// Post the event here rather than through stack.getBurnTime(type): on the merged 1.21.1 base
+		// ItemStack.getBurnTime is MinecraftForge's default (it returns Item.getBurnTime and posts no event),
+		// while NeoForge's event-posting default was shadowed by it. The event constructor differs between lines
+		// (3 arguments on 1.21.1, 4 with FuelValues on 26.2), so it is constructed reflectively; this method is
+		// only reached on 1.21.1, where KernelFuelValues' call is mapped here.
+		try {
+			Class<?> eventType = Class.forName("net.neoforged.neoforge.event.furnace.FurnaceFuelBurnTimeEvent");
+			java.lang.reflect.Constructor<?> constructor = null;
+			for (java.lang.reflect.Constructor<?> candidate : eventType.getConstructors()) {
+				Class<?>[] parameters = candidate.getParameterTypes();
+				if ((parameters.length == 3 || parameters.length == 4)
+						&& parameters[0] == ItemStack.class && parameters[1] == int.class
+						&& parameters[2] == RecipeType.class) {
+					constructor = candidate;
+					break;
+				}
+			}
+			if (constructor != null) {
+				Object[] arguments = constructor.getParameterCount() == 3
+						? new Object[] { stack, base, type }
+						: new Object[] { stack, base, type, null };
+				Object event = constructor.newInstance(arguments);
+				if (event instanceof net.neoforged.bus.api.Event busEvent) {
+					net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(busEvent);
+					Object answer = eventType.getMethod("getBurnTime").invoke(event);
+					if (answer instanceof Integer burnTime) return burnTime;
+				}
+			}
+		} catch (ReflectiveOperationException | RuntimeException failed) {
+			net.forbric.kernel.util.ForbricLog.debug("[Forbric/Fuel] could not post NeoForge's "
+					+ "FurnaceFuelBurnTimeEvent on this line (%s); the caller's burn time stands", failed);
+		}
 		int nativeBurn = stack.getBurnTime(type);
 		return nativeBurn > 0 ? nativeBurn : base;
 	}

@@ -83,6 +83,30 @@ public final class KernelFuelValues {
 	}
 
 	/**
+	 * 1.21.1's static {@code ForgeHooks.getBurnTime(ItemStack, RecipeType)} call site: there is no
+	 * {@code FuelValues} instance to carry, so the three-argument Forge hook is chained into the three-argument
+	 * NeoForge hook (mapped to {@code ForbricFuelValues.itemBurnTime} on 1.21.1).
+	 */
+	public static int burnDuration(ItemStack stack, int base, RecipeType<?> type) {
+		int value = base;
+		try {
+			value = ForgeEventFactory.getItemBurnTime(stack, value, type);
+		} catch (Throwable t) {
+			warnOnce("MinecraftForge", t);
+		}
+		try {
+			value = EventHooks.getItemBurnTime(stack, value, type, null);
+			if (PROVED.compareAndSet(false, true)) {
+				ForbricLog.info("[Forbric/Fuel] both ecosystems now set burn times — 1.21.1's ForgeHooks.getBurnTime "
+						+ "asked only MinecraftForge, so NeoForge's FurnaceFuelBurnTimeEvent was never posted");
+			}
+		} catch (Throwable t) {
+			warnOnce("NeoForge", t);
+		}
+		return value;
+	}
+
+	/**
 	 * One line per side, ever.
 	 *
 	 * <p>This runs for every fuel lookup in every furnace, so a per-call line would be the loudest thing in the
