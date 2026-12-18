@@ -64,11 +64,18 @@ public final class NativeCoremodParity {
 	static final String FINALIZE_NAME = "finalizeSpawn";
 	static final String FINALIZE_DESC = "(Lnet/minecraft/world/level/ServerLevelAccessor;Lnet/minecraft/world/DifficultyInstance;"
 			+ "Lnet/minecraft/world/entity/EntitySpawnReason;Lnet/minecraft/world/entity/SpawnGroupData;)Lnet/minecraft/world/entity/SpawnGroupData;";
+	/** 1.21.1 still spells the spawn reason {@code MobSpawnType}; 26.2 renamed it to {@code EntitySpawnReason}. */
+	static final String FINALIZE_DESC_1_21_1 = "(Lnet/minecraft/world/level/ServerLevelAccessor;Lnet/minecraft/world/DifficultyInstance;"
+			+ "Lnet/minecraft/world/entity/MobSpawnType;Lnet/minecraft/world/entity/SpawnGroupData;)Lnet/minecraft/world/entity/SpawnGroupData;";
 	static final String TRIAL_SPAWNER = "net/minecraft/world/level/block/entity/trialspawner/TrialSpawner";
 	static final String NEO_HOOKS = "net/neoforged/neoforge/event/EventHooks";
 	static final String NEO_SPAWNER_HOOK = "finalizeMobSpawnSpawner";
 	static final String NEO_SPAWNER_DESC = "(Lnet/minecraft/world/entity/Mob;Lnet/minecraft/world/level/ServerLevelAccessor;"
 			+ "Lnet/minecraft/world/DifficultyInstance;Lnet/minecraft/world/entity/EntitySpawnReason;"
+			+ "Lnet/minecraft/world/entity/SpawnGroupData;Lnet/neoforged/neoforge/common/extensions/IOwnedSpawner;Z)"
+			+ "Lnet/neoforged/neoforge/event/entity/living/FinalizeSpawnEvent;";
+	static final String NEO_SPAWNER_DESC_1_21_1 = "(Lnet/minecraft/world/entity/Mob;Lnet/minecraft/world/level/ServerLevelAccessor;"
+			+ "Lnet/minecraft/world/DifficultyInstance;Lnet/minecraft/world/entity/MobSpawnType;"
 			+ "Lnet/minecraft/world/entity/SpawnGroupData;Lnet/neoforged/neoforge/common/extensions/IOwnedSpawner;Z)"
 			+ "Lnet/neoforged/neoforge/event/entity/living/FinalizeSpawnEvent;";
 
@@ -233,9 +240,10 @@ public final class NativeCoremodParity {
 			if (method.instructions == null) continue;
 			for (AbstractInsnNode insn : method.instructions.toArray()) {
 				if (insn.getOpcode() == Opcodes.INVOKEVIRTUAL && insn instanceof MethodInsnNode call
-						&& call.name.equals(FINALIZE_NAME) && call.desc.equals(FINALIZE_DESC)) {
+						&& call.name.equals(FINALIZE_NAME)
+						&& (call.desc.equals(FINALIZE_DESC) || call.desc.equals(FINALIZE_DESC_1_21_1))) {
 					method.instructions.set(call, new MethodInsnNode(Opcodes.INVOKESTATIC, RUNTIME, "finalizeMobSpawn",
-							"(Lnet/minecraft/world/entity/Mob;" + FINALIZE_DESC.substring(1), false));
+							"(Lnet/minecraft/world/entity/Mob;" + call.desc.substring(1), false));
 					redirected++;
 				}
 			}
@@ -249,7 +257,8 @@ public final class NativeCoremodParity {
 			if (method.instructions == null) continue;
 			for (AbstractInsnNode insn : method.instructions) {
 				if (insn.getOpcode() == Opcodes.INVOKESTATIC && insn instanceof MethodInsnNode call && call.owner.equals(NEO_HOOKS)
-						&& call.name.equals(NEO_SPAWNER_HOOK) && call.desc.equals(NEO_SPAWNER_DESC)) {
+						&& call.name.equals(NEO_SPAWNER_HOOK)
+						&& (call.desc.equals(NEO_SPAWNER_DESC) || call.desc.equals(NEO_SPAWNER_DESC_1_21_1))) {
 					call.owner = RUNTIME;
 					call.name = "finalizeTrialSpawner";
 					routed++;
