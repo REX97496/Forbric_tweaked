@@ -60,7 +60,9 @@ import net.forbric.kernel.util.ForbricLog;
  * </ul>
  *
  * <p>And fabric-api's {@code onBlockBroken} (PlayerBlockBreakEvents.AFTER), whose {@code Block.destroy} anchor NeoForge
- * moved into its own {@code removeBlock}; see {@link #afterBreak}.
+ * moved into its own {@code removeBlock}; see {@link #afterBreak}. On the 1.21.1 line the mixin is named
+ * {@code ServerPlayerInteractionManagerMixin} and captures its locals by position at {@code Block.onBroken}; see
+ * {@link #afterBreak1211}.
  *
  * <p>None is a rule about locals in general — {@link MixinHandlerShim} refuses exactly that, because a mapping by
  * type can hand over a different value of the same type. Each fires only when the merged body PROVES the values:
@@ -87,10 +89,17 @@ public final class FabricBlockBreakMixinAdapter {
 
 	static final String TARGET = "net/minecraft/server/level/ServerPlayerGameMode";
 	static final String FABRIC = "net/fabricmc/fabric/mixin/event/interaction/ServerPlayerGameModeMixin";
+	static final String FABRIC_1211 = "net/fabricmc/fabric/mixin/event/interaction/ServerPlayerInteractionManagerMixin";
 	static final String REMOVE_BLOCK_DESC = "(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;"
 			+ "ZLnet/minecraft/world/item/ItemStack;)Z";
+	static final String REMOVE_BLOCK_1211_DESC = "(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Z)Z";
 	static final String BLOCK_DESTROY = "Lnet/minecraft/world/level/block/Block;destroy(Lnet/minecraft/world/level/LevelAccessor;"
 			+ "Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)V";
+	static final String YARN_BLOCK_ON_BROKEN = "Lnet/minecraft/block/Block;onBroken(Lnet/minecraft/world/WorldAccess;"
+			+ "Lnet/minecraft/util/math/BlockPos;Lnet/minecraft/block/BlockState;)V";
+	static final String PLAYER_WILL_DESTROY_DESC = "(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;"
+			+ "Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/entity/player/Player;)"
+			+ "Lnet/minecraft/world/level/block/state/BlockState;";
 	static final String MODIFY_EXPRESSION_VALUE = "Lcom/llamalad7/mixinextras/injector/ModifyExpressionValue;";
 	static final String LOCAL = "Lcom/llamalad7/mixinextras/sugar/Local;";
 
@@ -106,6 +115,8 @@ public final class FabricBlockBreakMixinAdapter {
 	private static final String MINE_BLOCK = "Lnet/minecraft/world/item/ItemStack;mineBlock(Lnet/minecraft/world/level/Level;"
 			+ "L" + STATE + ";Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/player/Player;)V";
 	private static final String ON_BREAK_DESC = "(Lnet/minecraft/core/BlockPos;" + CIR + "L" + BLOCK_ENTITY + ";L" + STATE + ";)V";
+	private static final String ON_BREAK_1211_DESC = "(Lnet/minecraft/core/BlockPos;" + CIR + "L" + BLOCK_ENTITY
+			+ ";Lnet/minecraft/world/level/block/Block;L" + STATE + ";Z)V";
 
 	private FabricBlockBreakMixinAdapter() {
 	}
@@ -135,6 +146,15 @@ public final class FabricBlockBreakMixinAdapter {
 			if (wrapped > 0) {
 				ForbricLog.info("[Forbric/Mixin] %s: PlayerBlockBreakEvents.AFTER now fires when NeoForge's removeBlock reports the "
 						+ "block removed — the Block.destroy call it anchored on moved there", mixin.name.replace('/', '.'));
+			}
+			return wrapped;
+		}
+		if (mixin.name.equals(FABRIC_1211)) {
+			int wrapped = afterBreak1211(mixin, target, destroy, source);
+			if (wrapped > 0) {
+				ForbricLog.info("[Forbric/Mixin] %s: PlayerBlockBreakEvents.AFTER now fires when NeoForge's removeBlock reports the "
+						+ "block removed — fabric-api 1.21.1's onBlockBroken anchored on Block.onBroken, which moved there",
+						mixin.name.replace('/', '.'));
 			}
 			return wrapped;
 		}
@@ -266,6 +286,7 @@ public final class FabricBlockBreakMixinAdapter {
 		List<AnnotationNode>[] outerSugar = new List[] { null, new ArrayList<>(List.of(position)),
 				new ArrayList<>(List.of(entityLocal)), new ArrayList<>(List.of(stateLocal)) };
 		outer.invisibleParameterAnnotations = outerSugar;
+		outer.invisibleAnnotableParameterCount = outerSugar.length;
 		LabelNode kept = new LabelNode();
 		outer.instructions.add(new VarInsnNode(Opcodes.ILOAD, 1));
 		outer.instructions.add(new JumpInsnNode(Opcodes.IFEQ, kept));        // not removed: vanilla never reached Block.destroy
@@ -282,6 +303,110 @@ public final class FabricBlockBreakMixinAdapter {
 		outer.instructions.add(new InsnNode(Opcodes.IRETURN));
 		outer.maxStack = 5;
 		outer.maxLocals = 5;
+
+		handler.name = handler.name + MixinHandlerShim.INNER_SUFFIX;
+		handler.visibleAnnotations = without(handler.visibleAnnotations, INJECT);
+		handler.invisibleAnnotations = without(handler.invisibleAnnotations, INJECT);
+		mixin.methods.add(outer);
+		return 1;
+	}
+
+	/**
+	 * fabric-api (1.21.1): {@code ServerPlayerInteractionManagerMixin.onBlockBroken} captures
+	 * {@code (BlockEntity, Block, BlockState, boolean)} by local capture at vanilla's {@code Block.onBroken} call inside
+	 * {@code destroyBlock}, which NeoForge's 1.21.1 {@code destroyBlock} does not make: it hands the removal to
+	 * {@code removeBlock(pos, state, canHarvest)} — the state {@code playerWillDestroy} returned — which calls
+	 * {@code Block.destroy} exactly when it removed the block and returns that same answer, once on the creative path,
+	 * once on the survival path. The handler is wrapped in a {@code @ModifyExpressionValue} on both calls' result: when
+	 * it is true the original handler runs with the block entity read before the break, the block, the adjusted state
+	 * and the boolean, exactly the values vanilla handed it. fabric-api's own handler stays the only thing that fires
+	 * AFTER.
+	 */
+	private static int afterBreak1211(ClassNode mixin, ClassNode target, MethodNode destroy, ClassNode source) {
+		MethodNode handler = method(mixin, "onBlockBroken", ON_BREAK_1211_DESC);
+		if (handler == null || grouped(handler) || (handler.access & Opcodes.ACC_STATIC) != 0
+				|| method(mixin, handler.name + MixinHandlerShim.INNER_SUFFIX, handler.desc) != null
+				|| calledInside(mixin, handler)) return 0;
+		AnnotationNode inject = MixinFit.injectorOf(handler);
+		if (inject == null || !INJECT.equals(inject.desc)
+				|| !MixinCallbackShape.binds(handler, target, "destroyBlock" + DESTROY_DESC)
+				|| !capturesLocals(MixinFit.value(inject, "locals")) || MixinFit.value(inject, "slice") != null) return 0;
+		List<AnnotationNode> points = MixinFit.atNodes(inject);
+		if (points.size() != 1 || !"INVOKE".equals(MixinFit.value(points.getFirst(), "value"))
+				|| MixinFit.value(points.getFirst(), "ordinal") != null || !unshifted(points.getFirst())) return 0;
+		String spelled = MixinFit.asString(MixinFit.value(points.getFirst(), "target"));
+		boolean namesDestroy = MixinCallbackShape.names(points.getFirst(), BLOCK_DESTROY,
+				MixinCallbackShape.written(handler, source))
+				|| (spelled != null && spelled.replace(" ", "").equals(YARN_BLOCK_ON_BROKEN)
+						&& BLOCK_DESTROY.equals(MixinCapturedLocalsShim.refmapAnswer(mixin.name, YARN_BLOCK_ON_BROKEN)));
+		if (!namesDestroy) return 0;
+		for (AbstractInsnNode insn : handler.instructions) {
+			if (insn instanceof VarInsnNode load && load.var == 2) return 0;   // the wrapper has no callback to hand over
+		}
+
+		// The merged body: no Block.destroy of its own, two removeBlock calls on the named values, the one removal helper.
+		List<MethodInsnNode> removals = new ArrayList<>();
+		for (AbstractInsnNode insn : destroy.instructions) {
+			if (!(insn instanceof MethodInsnNode call)) continue;
+			if (("L" + call.owner + ";" + call.name + call.desc).equals(BLOCK_DESTROY)) return 0;   // vanilla's shape: it binds
+			if (call.owner.equals(TARGET) && call.name.equals("removeBlock") && call.desc.equals(REMOVE_BLOCK_1211_DESC)) removals.add(call);
+		}
+		if (removals.size() != 2) return 0;
+		for (MethodInsnNode removal : removals) {
+			List<LocalVariableNode> frame = inScope(destroy, removal);
+			if (frame == null || named(frame, "blockentity", BLOCK_ENTITY) == null
+					|| named(frame, "block", "net/minecraft/world/level/block/Block") == null
+					|| named(frame, "blockstate", STATE) == null) return 0;
+		}
+		List<LocalVariableNode> frame = inScope(destroy, removals.getFirst());
+		LocalVariableNode entity = named(frame, "blockentity", BLOCK_ENTITY);
+		LocalVariableNode state = named(frame, "blockstate", STATE);
+		if (!readFromLevel(destroy, entity.index, "getBlockEntity")
+				|| !storedFrom(destroy, state.index, Opcodes.ASTORE, "net/minecraft/world/level/block/Block", "playerWillDestroy",
+						PLAYER_WILL_DESTROY_DESC)) return 0;
+		MethodNode helper = method(target, "removeBlock", REMOVE_BLOCK_1211_DESC);
+		if (helper == null || destroyCalls(helper) != 1) return 0;
+
+		MethodNode outer = new MethodNode(Opcodes.ASM9, Opcodes.ACC_PRIVATE, handler.name,
+				"(ZLnet/minecraft/core/BlockPos;L" + BLOCK_ENTITY + ";Lnet/minecraft/world/level/block/Block;L" + STATE + ";)Z",
+				null, null);
+		AnnotationNode at = new AnnotationNode("Lorg/spongepowered/asm/mixin/injection/At;");
+		at.values = new ArrayList<>(List.of("value", "INVOKE", "target", "L" + TARGET + ";removeBlock" + REMOVE_BLOCK_1211_DESC));
+		AnnotationNode modify = new AnnotationNode(MODIFY_EXPRESSION_VALUE);
+		modify.values = new ArrayList<>(List.of("method", new ArrayList<>(List.of("destroyBlock")), "at", new ArrayList<>(List.of(at))));
+		outer.visibleAnnotations = new ArrayList<>(List.of(modify));
+		AnnotationNode position = new AnnotationNode(LOCAL);
+		position.values = new ArrayList<>(List.of("argsOnly", Boolean.TRUE));
+		AnnotationNode entityLocal = new AnnotationNode(LOCAL);
+		entityLocal.values = new ArrayList<>(List.of("name", new ArrayList<>(List.of("blockentity"))));
+		AnnotationNode blockLocal = new AnnotationNode(LOCAL);
+		blockLocal.values = new ArrayList<>(List.of("name", new ArrayList<>(List.of("block"))));
+		AnnotationNode stateLocal = new AnnotationNode(LOCAL);
+		stateLocal.values = new ArrayList<>(List.of("name", new ArrayList<>(List.of("blockstate"))));
+		@SuppressWarnings("unchecked")
+		List<AnnotationNode>[] outerSugar = new List[] { null, new ArrayList<>(List.of(position)),
+				new ArrayList<>(List.of(entityLocal)), new ArrayList<>(List.of(blockLocal)),
+				new ArrayList<>(List.of(stateLocal)) };
+		outer.invisibleParameterAnnotations = outerSugar;
+		outer.invisibleAnnotableParameterCount = outerSugar.length;
+		LabelNode kept = new LabelNode();
+		outer.instructions.add(new VarInsnNode(Opcodes.ILOAD, 1));
+		outer.instructions.add(new JumpInsnNode(Opcodes.IFEQ, kept));        // not removed: vanilla never reached Block.destroy
+		outer.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));
+		outer.instructions.add(new VarInsnNode(Opcodes.ALOAD, 2));
+		outer.instructions.add(new InsnNode(Opcodes.ACONST_NULL));            // the handler never reads its callback
+		outer.instructions.add(new VarInsnNode(Opcodes.ALOAD, 3));
+		outer.instructions.add(new VarInsnNode(Opcodes.ALOAD, 4));
+		outer.instructions.add(new VarInsnNode(Opcodes.ALOAD, 5));
+		outer.instructions.add(new VarInsnNode(Opcodes.ILOAD, 1));
+		outer.instructions.add(MixinHandlerShim.callOwn(mixin, false, handler.name + MixinHandlerShim.INNER_SUFFIX,
+				handler.desc));
+		outer.instructions.add(kept);
+		outer.instructions.add(new FrameNode(Opcodes.F_SAME, 0, null, 0, null));
+		outer.instructions.add(new VarInsnNode(Opcodes.ILOAD, 1));
+		outer.instructions.add(new InsnNode(Opcodes.IRETURN));
+		outer.maxStack = 7;
+		outer.maxLocals = 6;
 
 		handler.name = handler.name + MixinHandlerShim.INNER_SUFFIX;
 		handler.visibleAnnotations = without(handler.visibleAnnotations, INJECT);
