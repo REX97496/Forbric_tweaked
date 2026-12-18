@@ -454,6 +454,10 @@ public final class ForbricMixinService
 		// this (measured VerifyError) and read name before the 4-arg constructor assigns it — the dead handler and
 		// its unused @Shadow name field are dropped.
 		FabricShaderProgramMixinAdapter.adapt(node, this::mergedBaseNodeWithCode);
+		// …and fabric-resource-loader-v0's ServerConfigurationNetworkHandlerMixin modifies the argument of
+		// SynchronizeRegistriesTask.<init> inside startConfiguration()V, which NeoForge split so the constructor
+		// lives in runConfiguration()V (called from handlePong) and takes a LayeredRegistryAccess.
+		FabricResourceLoaderMixinAdapter.adapt(node, this::mergedBaseNodeWithCode);
 		// …and fabric-block-view-api-v2's ChunkRendererRegionBuilderMixin @Inject pair names the vanilla 2-arg
 		// RenderRegionCache.createRegion, which NeoForge's patch turned into a delegate; the body (the @Local(ordinal=1)
 		// ChunkInfo loop call to renderChunk and the final RETURN) is in createRegion(Level, SectionPos, boolean), so
