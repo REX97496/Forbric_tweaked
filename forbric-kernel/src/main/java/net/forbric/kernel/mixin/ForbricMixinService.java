@@ -463,6 +463,11 @@ public final class ForbricMixinService
 		// SynchronizeRegistriesTask.<init> inside startConfiguration()V, which NeoForge split so the constructor
 		// lives in runConfiguration()V (called from handlePong) and takes a LayeredRegistryAccess.
 		FabricResourceLoaderMixinAdapter.adapt(node, this::mergedBaseNodeWithCode);
+		// …and fabric-object-builder-api-v1's two dead handlers go: disableVanillaCheck redirected the
+		// DefaultedRegistry.stream() scan that NeoForge removed from EmeraldsForVillagerTypeItem's constructor,
+		// and HangingSignEditScreenMixin.init wrapped Identifier.ofVanilla where the merged constructor already
+		// builds the texture as ResourceLocation.parse(woodType.name() + ".png").withPrefix(...).
+		FabricObjectBuilderMixinAdapter.adapt(node, this::mergedBaseNodeWithCode);
 		// …and Curios' MixinEnchantedCountIncreaseFunction @ModifyVariable asks for the enchantment level in slot 5,
 		// but merged EnchantedCountIncreaseFunction.run stores getEnchantmentLevel's int result in slot 4 (slot 5 is
 		// the LivingEntity/float), so its optional injection skipped; the index moves to 4.
