@@ -433,6 +433,10 @@ public final class ForbricMixinService
 		MixinKeyActionAdapter.adapt(node, this::mergedBaseNodeWithCode);
 		MixinStructurePlacementAdapter.adapt(node, this::mergedBaseNodeWithCode);
 		FabricSectionCompilerMixinAdapter.adapt(node, this::mergedBaseNodeWithCode);
+		// …and fabric-renderer-indigo's SectionBuilderMixin names the 4-arg compile delegate for its setup @Inject,
+		// its RETURN @Inject and its render @Redirect; the body and the 10-arg renderBatched call are in the 5-arg
+		// compile(SectionPos, RenderChunkRegion, VertexSorting, SectionBufferBuilderPack, List) overload.
+		FabricIndigoSectionBuilderMixinAdapter.adapt(node, this::mergedBaseNodeWithCode);
 		// …and fabric-block-view-api-v2's ChunkRendererRegionBuilderMixin @Inject pair names the vanilla 2-arg
 		// RenderRegionCache.createRegion, which NeoForge's patch turned into a delegate; the body (the @Local(ordinal=1)
 		// ChunkInfo loop call to renderChunk and the final RETURN) is in createRegion(Level, SectionPos, boolean), so
