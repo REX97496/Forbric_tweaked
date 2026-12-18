@@ -407,6 +407,11 @@ public final class ForbricMixinService
 		// whatever still cannot bind is explained rather than left as "Invalid descriptor". After the shim, never
 		// before it: a diagnosis for something that is about to be repaired is a false alarm.
 		MixinOverloadPin.pin(node, this::mergedBaseNode);
+		// …and fabric-entity-events-v1's 1.21.1 sleep handlers name the pre-merge sleep bodies: LivingEntity's
+		// wake-up lambda moved to lambda$stopSleeping$12 and every @At target is still Yarn-spelled, so the anchors
+		// are resolved and the selectors moved before FabricEntityMixinAnchors converts the two calls NeoForge
+		// replaced (BlockState.setBedOccupied / getBedOrientation).
+		FabricEntitySleepMixinAdapter.adapt(node, this::mergedBaseNodeWithCode);
 		FabricEntityMixinAnchors.adapt(node, this::mergedBaseNodeWithCode);
 		FabricEnchantmentMixinAdapter.adapt(node, this::mergedBaseNodeWithCode);
 		FabricServerLanguageMixinAdapter.adapt(node, this::mergedBaseNodeWithCode);
