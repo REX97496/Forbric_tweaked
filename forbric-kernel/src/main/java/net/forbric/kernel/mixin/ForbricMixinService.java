@@ -407,6 +407,10 @@ public final class ForbricMixinService
 		// whatever still cannot bind is explained rather than left as "Invalid descriptor". After the shim, never
 		// before it: a diagnosis for something that is about to be repaired is a false alarm.
 		MixinOverloadPin.pin(node, this::mergedBaseNode);
+		// …and a bare "<init>" selector on a field @WrapOperation binds the first declared constructor, which on a
+		// carrier that added an overload is the delegating one and has no point (Sodium's two SpriteContentsMixin
+		// transparency/mipmap wraps bound the 4-arg delegator; originalImage is written by the 5-arg Forge one).
+		MixinConstructorAnchorPin.pin(node, this::mergedBaseNodeWithCode);
 		// …and fabric-entity-events-v1's 1.21.1 sleep handlers name the pre-merge sleep bodies: LivingEntity's
 		// wake-up lambda moved to lambda$stopSleeping$12 and every @At target is still Yarn-spelled, so the anchors
 		// are resolved and the selectors moved before FabricEntityMixinAnchors converts the two calls NeoForge
