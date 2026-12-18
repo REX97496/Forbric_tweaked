@@ -422,6 +422,11 @@ public final class ForbricMixinService
 		// builders no longer declare; the refmap answers both and the handlers are moved before Mixin resolves them.
 		FabricDataGenMixinAdapter.adapt(node, this::mergedBaseNodeWithCode);
 		FabricEntityMixinAnchors.adapt(node, this::mergedBaseNodeWithCode);
+		// …and fabric-lifecycle-events-v1's client WorldChunkMixin redirects Map.remove under a slice that starts at
+		// createBlockEntity, while the merged LevelChunk.getBlockEntity removes the stale block entity before it and
+		// the pending-NBT remove after it; the redirect is widened to the first remove (ordinal 0) only after measuring
+		// that shape in the host.
+		FabricLifecycleMixinAdapter.adapt(node, this::mergedBaseNodeWithCode);
 		FabricEnchantmentMixinAdapter.adapt(node, this::mergedBaseNodeWithCode);
 		FabricServerLanguageMixinAdapter.adapt(node, this::mergedBaseNodeWithCode);
 		FabricMiningMixinAdapter.adapt(node, this::mergedBaseNodeWithCode);
