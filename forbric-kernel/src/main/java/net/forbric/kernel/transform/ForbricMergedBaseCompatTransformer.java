@@ -94,7 +94,7 @@ public final class ForbricMergedBaseCompatTransformer implements ClassTransforme
 	}
 
 	/** The repairs {@link #transform} runs, in its order; a test pins the two lists against each other. */
-	static final List<String> REPAIRS = List.of("repairLambdaBootstrapHandles", "addBlockStateModelConflictResolvers", "addBlockStateAppearanceResolver", "addMissingForgeFluidTypeBridge", "addMissingForgeKeyMappingLookupInitializer", "routeKeyMappingClickToPopulatedLookup", "giveKeyMappingItsMinecraftForgeFace", "giveKeyMappingItsVanillaMap", "giveTheVanillaParticleMapAViewOfTheLiveOne", "letDungeonsGenerateWithoutTheDataMap", "restoreDoublePrecisionToTheRandomSources", "convertRadiansWithVanillasFoldedConstant", "restoreTheRegistriesKnownSetInitialiser", "callVanillasWriteByteAgain", "saveTheHeightmapsVanillaSaves", "guardNeoForgesWorldModifierPass", "letForeignResourceConditionsThrough", "letForeignResourceConditionsThroughMinecraftForge", "letFabricResourceConditionsDecide", "translateAGuestsPrivateSkipMarker", "serveDefaultAttributesBothEcosystems", "restoreForgeClientInit", "restoreForgeGeometryReload", "nameTheReloadListenersNeoForgeRefusesToName", "dropInterfaceDefaultShadowingOverrides", "tolerateEmptyCreativeTabStacks", "routePlaceItemHookToNeoForge", "bridgeOrphanedPipRenderers", "keepForgeOutboundProtocolCurrent", "surviveTheMissingForgeModelDataManager", "dropTheWindowTitlesLoaderBrand", "keepTheSaveOffTheTeardownsFailurePath", "postNeoForgesItemTooltipEvent", "askNeoForgeWhatAnItemsAttributesAre", "readTheSpawnReasonThatIsActuallyWritten", "giveTheUnwrittenLoggerAValue", "addTheMissingCapabilityLifecycleStubs", "addTheMissingNbtBuilderFactory", "addMissingNoArgToForgeClientPlayerEvent", "pointSelfReadsAtTheFieldsTheClassActuallyDeclares", "unwrapOptionalHolderValues", "reportWhatTheAtlasActuallyGot", "reportWhatTheStitcherWasHanded", "postMinecraftForgesReloadListenerEvent", "giveMinecraftForgesReloadEventItsConditionContext", "letMinecraftForgeIngredientTypesDecode", "letMinecraftForgeFluidsChooseTheirModel", "letFabricFluidsAnswerTheMergedTesselate", "letFabricParticleFactoriesReachTheRegisterTheBaseDeclares", "letFabricPayloadTypesReachTheMergedCodec", "giveMinecraftForgesParticleLookupItsFirstVariant", "dropStubsThatBypassARealSuperclassMethod", "inlineTheSwitchMapTheMergeLost", "vetoUnjudgeableOverlayConditions", "hideTheLegacyLootModifierIndexFromTheDirectoryScan", "letModdedFeatureFlagsRegister", "dropTheKeyModifierSuffixBeforeParsingAKeyName", "letTheAtlasLowerItsMipLevelLikeVanilla", "wrapTheStreamsVanillaWraps", "returnFromANestedBootstrapBeforeItsTail", "letBothEcosystemsSetBurnTime", "letMinecraftForgeSeeSpawnerMobs", "letMinecraftForgeAddPackFinders", "routeItemComponentsThroughTheGate", "answerTheForgeVersionForgeCannotRead", "giveForgeServerEventsTheNoArgConstructorTheyAreProbedWith", "delegateAProbedEventsNoArgConstructorToItsOwnShortestOne", "runTheSplashTickOnlyWhenItExists", "answerTheLoadingOverlayWhenNoEarlyWindowExists", "serveEveryNamespaceTheMergedBaseCarries", "resolveDeferredHoldersThroughTheWritableRoot", "keyTheColourMapByWhatItStores", "makeTheGeneratedDispatcherTargetsPublic", "mirrorTheDefaultedRegistriesTheMergeWidened", "aliasTheVanillaLambdaTheGuestCallsByItsOfficialName", "answerTheStreamCodecCastTheGuestCalls", "readTheStageIdTheGuestRebuiltAsTheIdItAlreadyIs", "acceptBothClientExtensionsInItemInitClient");
+	static final List<String> REPAIRS = List.of("repairLambdaBootstrapHandles", "addBlockStateModelConflictResolvers", "addBlockStateAppearanceResolver", "addMissingForgeFluidTypeBridge", "addMissingForgeKeyMappingLookupInitializer", "routeKeyMappingClickToPopulatedLookup", "giveKeyMappingItsMinecraftForgeFace", "giveKeyMappingItsVanillaMap", "giveTheVanillaParticleMapAViewOfTheLiveOne", "letDungeonsGenerateWithoutTheDataMap", "restoreDoublePrecisionToTheRandomSources", "convertRadiansWithVanillasFoldedConstant", "restoreTheRegistriesKnownSetInitialiser", "callVanillasWriteByteAgain", "saveTheHeightmapsVanillaSaves", "guardNeoForgesWorldModifierPass", "letForeignResourceConditionsThrough", "letForeignResourceConditionsThroughMinecraftForge", "letFabricResourceConditionsDecide", "translateAGuestsPrivateSkipMarker", "serveDefaultAttributesBothEcosystems", "restoreForgeClientInit", "restoreForgeGeometryReload", "nameTheReloadListenersNeoForgeRefusesToName", "dropInterfaceDefaultShadowingOverrides", "tolerateEmptyCreativeTabStacks", "routePlaceItemHookToNeoForge", "bridgeOrphanedPipRenderers", "keepForgeOutboundProtocolCurrent", "surviveTheMissingForgeModelDataManager", "dropTheWindowTitlesLoaderBrand", "keepTheSaveOffTheTeardownsFailurePath", "postNeoForgesItemTooltipEvent", "askNeoForgeWhatAnItemsAttributesAre", "readTheSpawnReasonThatIsActuallyWritten", "giveTheUnwrittenLoggerAValue", "addTheMissingCapabilityLifecycleStubs", "addTheMissingNbtBuilderFactory", "addMissingNoArgToForgeClientPlayerEvent", "pointSelfReadsAtTheFieldsTheClassActuallyDeclares", "unwrapOptionalHolderValues", "postMinecraftForgesReloadListenerEvent", "giveMinecraftForgesReloadEventItsConditionContext", "letMinecraftForgeIngredientTypesDecode", "letMinecraftForgeFluidsChooseTheirModel", "letFabricFluidsAnswerTheMergedTesselate", "letFabricParticleFactoriesReachTheRegisterTheBaseDeclares", "letFabricPayloadTypesReachTheMergedCodec", "giveMinecraftForgesParticleLookupItsFirstVariant", "dropStubsThatBypassARealSuperclassMethod", "inlineTheSwitchMapTheMergeLost", "vetoUnjudgeableOverlayConditions", "hideTheLegacyLootModifierIndexFromTheDirectoryScan", "letModdedFeatureFlagsRegister", "dropTheKeyModifierSuffixBeforeParsingAKeyName", "letTheAtlasLowerItsMipLevelLikeVanilla", "wrapTheStreamsVanillaWraps", "returnFromANestedBootstrapBeforeItsTail", "letBothEcosystemsSetBurnTime", "letMinecraftForgeSeeSpawnerMobs", "letMinecraftForgeAddPackFinders", "routeItemComponentsThroughTheGate", "answerTheForgeVersionForgeCannotRead", "giveForgeServerEventsTheNoArgConstructorTheyAreProbedWith", "delegateAProbedEventsNoArgConstructorToItsOwnShortestOne", "runTheSplashTickOnlyWhenItExists", "answerTheLoadingOverlayWhenNoEarlyWindowExists", "serveEveryNamespaceTheMergedBaseCarries", "resolveDeferredHoldersThroughTheWritableRoot", "keyTheColourMapByWhatItStores", "makeTheGeneratedDispatcherTargetsPublic", "mirrorTheDefaultedRegistriesTheMergeWidened", "aliasTheVanillaLambdaTheGuestCallsByItsOfficialName", "answerTheStreamCodecCastTheGuestCalls", "readTheStageIdTheGuestRebuiltAsTheIdItAlreadyIs", "acceptBothClientExtensionsInItemInitClient");
 
 	private static final String NEO_EVENT_HOOKS_BINARY = "net.neoforged.neoforge.event.EventHooks";
 
@@ -244,8 +244,6 @@ public final class ForbricMergedBaseCompatTransformer implements ClassTransforme
 		out.add(scanned("unwrapOptionalHolderValues",
 				"a Holder that carries an Optional the merge wrapped around the value — only the 1.21.1 "
 						+ "splice produces one, and unwrapping it is the identity everywhere else"));
-		out.add(scanned("reportWhatTheAtlasActuallyGot", "every atlas that parses a source list — the probe edits the two methods that decide what an atlas is stitched from, and both exist in either line"));
-		out.add(scanned("reportWhatTheStitcherWasHanded", "one stitch per atlas name — the SpriteLoader class and its stitch(List,int,Executor) method exist in either line, and reporting what it was handed cannot change what it stitches"));
 		// Scanned, not fixed: measured on 1.21.1, ReloadableServerResources already calls BOTH
 		// EventHooks.onResourceReload(ReloadableServerResources, RegistryAccess) and
 		// ForgeEventFactory.onResourceReload(resources, HolderLookup$Provider, RegistryAccess) itself, so there is
@@ -498,8 +496,6 @@ public final class ForbricMergedBaseCompatTransformer implements ClassTransforme
 					addMissingNoArgToForgeClientPlayerEvent(node));
 			changed |= claim(reporter, "pointSelfReadsAtTheFieldsTheClassActuallyDeclares", pointSelfReadsAtTheFieldsTheClassActuallyDeclares(node));
 			changed |= claim(reporter, "unwrapOptionalHolderValues", unwrapOptionalHolderValues(node));
-		changed |= claim(reporter, "reportWhatTheAtlasActuallyGot", reportWhatTheAtlasActuallyGot(node));
-		changed |= claim(reporter, "reportWhatTheStitcherWasHanded", reportWhatTheStitcherWasHanded(node));
 			changed |= claim(reporter, "postMinecraftForgesReloadListenerEvent", postMinecraftForgesReloadListenerEvent(node));
 			changed |= claim(reporter, "giveMinecraftForgesReloadEventItsConditionContext", giveMinecraftForgesReloadEventItsConditionContext(node));
 			changed |= claim(reporter, "letMinecraftForgeIngredientTypesDecode", letMinecraftForgeIngredientTypesDecode(node));
@@ -3678,13 +3674,6 @@ public final class ForbricMergedBaseCompatTransformer implements ClassTransforme
 				+ "registered and a mod asking for its own died in its static initialiser");
 		return true;
 	}
-	/**
-	 * The vanilla atlas loader whose allocation the merge left gated on MinecraftForge's opt-in. Named for the
-	 * anchor ledger only: the repair finds its target by the proof in {@link AtlasMipBoundsRepair}, never by name.
-	 */
-	static final String SPRITE_LOADER = "net/minecraft/client/renderer/texture/SpriteLoader";
-	static final String SPRITE_SOURCE_LIST = "net/minecraft/client/renderer/texture/atlas/SpriteSourceList";
-	private static final String ATLAS_PROBE = "net/forbric/kernel/interop/AtlasProbe";
 	/** {@code -Dforbric.mipmapLowering=off} disables the allocation-boundary constraint check. */
 	static final String MIPMAP_PROPERTY = "forbric.mipmapLowering";
 
@@ -4187,91 +4176,6 @@ public final class ForbricMergedBaseCompatTransformer implements ClassTransforme
 		return changed;
 	}
 
-
-	/**
-	 * Reports how much of an atlas the merge actually handed to the stitcher.
-	 *
-	 * <p>An atlas logged as {@code Created: 32x32} while its siblings carry their real extents has been
-	 * stitched from almost nothing, and every model naming a sprite in it then reports a missing texture.
-	 * The two counts separate the causes that look identical from outside: a source list that never parsed,
-	 * and one that parsed but produced no suppliers.
-	 */
-	private static boolean reportWhatTheAtlasActuallyGot(ClassNode node) {
-		if (!SPRITE_SOURCE_LIST.equals(node.name)) return false;
-		boolean changed = false;
-		for (MethodNode method : node.methods) {
-			if (method.instructions == null) continue;
-			boolean load = "load".equals(method.name)
-					&& method.desc.startsWith("(Lnet/minecraft/server/packs/resources/ResourceManager;");
-			boolean list = "list".equals(method.name)
-					&& method.desc.equals("(Lnet/minecraft/server/packs/resources/ResourceManager;)Ljava/util/List;");
-			if (!load && !list) continue;
-			if (load) {
-				// Head of load(): what the resource manager can see, before a single source is parsed.
-				InsnList entry = new InsnList();
-				entry.add(new VarInsnNode(Opcodes.ALOAD, 0));
-				entry.add(new VarInsnNode(Opcodes.ALOAD, 1));
-				entry.add(new MethodInsnNode(Opcodes.INVOKESTATIC, ATLAS_PROBE, "loading",
-						"(Ljava/lang/Object;Ljava/lang/Object;)V", false));
-				method.instructions.insert(entry);
-				changed = true;
-			}
-			for (AbstractInsnNode insn = method.instructions.getFirst(); insn != null; insn = insn.getNext()) {
-				if (insn.getOpcode() != Opcodes.ARETURN) continue;
-				InsnList probe = new InsnList();
-				probe.add(new InsnNode(Opcodes.DUP));
-				if (load) {
-					probe.add(new VarInsnNode(Opcodes.ALOAD, 1));
-					probe.add(new MethodInsnNode(Opcodes.INVOKESTATIC, ATLAS_PROBE, "loaded",
-							"(Ljava/lang/Object;Ljava/lang/Object;)V", false));
-				} else {
-					probe.add(new MethodInsnNode(Opcodes.INVOKESTATIC, ATLAS_PROBE, "listed",
-							"(Ljava/lang/Object;)V", false));
-				}
-				method.instructions.insertBefore(insn, probe);
-				method.maxStack = Math.max(method.maxStack, 8);
-				changed = true;
-			}
-		}
-		return changed;
-	}
-
-	/**
-	 * Reports what reached the stitcher, which is the stage after the atlas's suppliers have run.
-	 *
-	 * <p>An atlas that parses its sources and produces suppliers can still be stitched from nothing; without
-	 * this count the two look identical from the {@code Created: 32x32} line alone.
-	 */
-	private static boolean reportWhatTheStitcherWasHanded(ClassNode node) {
-		if (!SPRITE_LOADER.equals(node.name)) return false;
-		MethodNode stitch = null;
-		for (MethodNode method : node.methods) {
-			if ("stitch".equals(method.name)
-					&& method.desc.equals("(Ljava/util/List;ILjava/util/concurrent/Executor;)"
-							+ "Lnet/minecraft/client/renderer/texture/SpriteLoader$Preparations;")) {
-				stitch = method;
-				break;
-			}
-		}
-		if (stitch == null || stitch.instructions == null) return false;
-		InsnList probe = new InsnList();
-		probe.add(new VarInsnNode(Opcodes.ALOAD, 1));
-		probe.add(new MethodInsnNode(Opcodes.INVOKESTATIC, ATLAS_PROBE, "stitching",
-				"(Ljava/lang/Object;)V", false));
-		stitch.instructions.insert(probe);
-		stitch.maxStack = Math.max(stitch.maxStack, 8);
-		// The entry probe counts what went in; this one says what came back out. A stitcher handed five
-		// hundred sprites that still returns a 32x32 atlas names itself rather than whatever called it.
-		for (AbstractInsnNode insn = stitch.instructions.getFirst(); insn != null; insn = insn.getNext()) {
-			if (insn.getOpcode() != Opcodes.ARETURN) continue;
-			InsnList after = new InsnList();
-			after.add(new InsnNode(Opcodes.DUP));
-			after.add(new MethodInsnNode(Opcodes.INVOKESTATIC, ATLAS_PROBE, "stitched",
-					"(Ljava/lang/Object;)V", false));
-			stitch.instructions.insertBefore(insn, after);
-		}
-		return true;
-	}
 
 	private static boolean hasField(ClassNode node, String name, String desc) {
 		for (FieldNode field : node.fields) {
