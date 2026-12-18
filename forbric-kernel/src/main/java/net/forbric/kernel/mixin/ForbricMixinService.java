@@ -448,6 +448,12 @@ public final class ForbricMixinService
 		// BlockState.is(Block), which the merged TerrainParticle constructor replaced with
 		// IClientBlockExtensions.of(state).areBreakingParticlesTinted(state, level, pos).
 		FabricParticlesMixinAdapter.adapt(node, this::mergedBaseNodeWithCode);
+		// …and fabric-rendering-v1's ShaderProgramMixin.modifyId wraps Identifier.ofVanilla in the 3-arg
+		// ShaderInstance constructor, which NeoForge turned into a delegate that already calls ResourceLocation.parse
+		// (namespace-preserving, minecraft default); wrapping that argument would run the handler on an uninitialized
+		// this (measured VerifyError) and read name before the 4-arg constructor assigns it — the dead handler and
+		// its unused @Shadow name field are dropped.
+		FabricShaderProgramMixinAdapter.adapt(node, this::mergedBaseNodeWithCode);
 		// …and fabric-block-view-api-v2's ChunkRendererRegionBuilderMixin @Inject pair names the vanilla 2-arg
 		// RenderRegionCache.createRegion, which NeoForge's patch turned into a delegate; the body (the @Local(ordinal=1)
 		// ChunkInfo loop call to renderChunk and the final RETURN) is in createRegion(Level, SectionPos, boolean), so
