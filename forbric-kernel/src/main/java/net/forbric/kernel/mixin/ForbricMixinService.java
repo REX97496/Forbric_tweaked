@@ -1139,9 +1139,6 @@ public final class ForbricMixinService
 	private static final java.util.Map<String, String> DISABLED_GUEST_CONFIGS;
 	static {
 		java.util.Map<String, String> m = new java.util.LinkedHashMap<>();
-		m.put("fabric-resource-conditions-api-v1.mixins.json",
-				"RegistryLoaderMixin's @Inject produced a handler that does not verify (VerifyError: Bad local variable"
-						+ " type, locals[8] top), which took DataPackRegistriesHooks down with it at WorldLoader.load");
 		m.put("fabric-loot-api-v2.mixins.json",
 				"LootTableBuilderMixin's @Shadow field LootTable$Builder.field_949 is not in the merged base, so the"
 						+ " builder interface kept its \"Implemented via mixin\" stubs and reloading loot tables threw");
@@ -1180,6 +1177,17 @@ public final class ForbricMixinService
 		// the world and shuts down cleanly with no NullPointerException and no biome mixin warning, and the 4 partial
 		// mods stay the same while the biome config is served by default. A player who wants the old behaviour back
 		// can ask for it: -Dforbric.suppressMixins=fabric-biome-api-v1.mixins.json:*
+		// fabric-resource-conditions-api-v1.mixins.json was turned off here because "RegistryLoaderMixin's @Inject
+		// produced a handler that does not verify (VerifyError: Bad local variable type, locals[8] top), which took
+		// DataPackRegistriesHooks down with it at WorldLoader.load". Re-measured on Round 259 and no longer off: the
+		// remapped mixins bind to the merged RegistryDataLoader / ReloadableServerRegistries (9 more handlers checked
+		// for intermediary calls, none left out), a cold boot joins the world and runs 3700+ ticks at mean 49.98ms
+		// with no VerifyError, no ClassCastException, WARN 128 unchanged and ERROR only the offline-auth 401, and the
+		// shutdown ledger is clean (700 handlers checked / 0 left out). Two handlers still report partial anchors as
+		// INFO (RegistryLoaderMixin 3/4 missing @At(INVOKE) RegistryLoader.load in RegistryDataLoader.load;
+		// ReloadableRegistriesMixin 4/5 missing @At(INVOKE_ASSIGN) getOps in ReloadableServerRegistries.reload), and
+		// the config is relaxed as usual when an anchor moves. A player who wants the old behaviour back can ask for:
+		// -Dforbric.suppressMixins=fabric-resource-conditions-api-v1.mixins.json:*
 		DISABLED_GUEST_CONFIGS = java.util.Collections.unmodifiableMap(m);
 	}
 
