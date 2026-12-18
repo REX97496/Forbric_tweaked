@@ -463,6 +463,10 @@ public final class ForbricMixinService
 		// SynchronizeRegistriesTask.<init> inside startConfiguration()V, which NeoForge split so the constructor
 		// lives in runConfiguration()V (called from handlePong) and takes a LayeredRegistryAccess.
 		FabricResourceLoaderMixinAdapter.adapt(node, this::mergedBaseNodeWithCode);
+		// …and Curios' MixinEnchantedCountIncreaseFunction @ModifyVariable asks for the enchantment level in slot 5,
+		// but merged EnchantedCountIncreaseFunction.run stores getEnchantmentLevel's int result in slot 4 (slot 5 is
+		// the LivingEntity/float), so its optional injection skipped; the index moves to 4.
+		CuriosEnchantedCountMixinAdapter.adapt(node, this::mergedBaseNodeWithCode);
 		// …and fabric-block-view-api-v2's ChunkRendererRegionBuilderMixin @Inject pair names the vanilla 2-arg
 		// RenderRegionCache.createRegion, which NeoForge's patch turned into a delegate; the body (the @Local(ordinal=1)
 		// ChunkInfo loop call to renderChunk and the final RETURN) is in createRegion(Level, SectionPos, boolean), so
