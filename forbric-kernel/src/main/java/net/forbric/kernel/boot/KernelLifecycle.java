@@ -176,6 +176,8 @@ public final class KernelLifecycle {
 				minecraft == null ? "null" : minecraft.getClass().getName(),
 				packRepository == null ? "null" : packRepository.getClass().getName(),
 				resourceManager == null ? "null" : resourceManager.getClass().getName());
+		ClassLoader beginLoader = gameLoader != null ? gameLoader : Thread.currentThread().getContextClassLoader();
+		openClientModLoadingWindow(beginLoader, minecraft);
 		onClientModLoading();
 		// Before anything freezes: the wrapper maps DeferredHolder reads are filled by the registration window only
 		// for Forge-side entries. Measured: the three NeoForge attributes resolve by ResourceLocation and miss by
@@ -2342,6 +2344,76 @@ public final class KernelLifecycle {
 	}
 
 	/**
+	 * Opens NeoForge's client mod-loading window on the instance the kernel's hook owns.
+	 *
+	 * <p>{@code ClientModLoader.begin(Minecraft, PackRepository, ReloadableResourceManager)} sets three things before
+	 * anything else: {@code loading = true}, {@code mc = minecraft}, and points NeoForge's
+	 * {@code LogicalSidedProvider} client supplier at that instance. The kernel redirects that call to
+	 * {@link #onClientBeginReached} so its own registration window can run, so all three were skipped:
+	 * {@code ClientModLoader.isLoading()} stayed false for the whole process, and mods asking it whether render
+	 * layers may be set — {@code ItemBlockRenderTypes.checkClientLoading()}, reached from Create's client setup —
+	 * threw {@code "Render layers can only be set during client loading!"}.
+	 *
+	 * <p>Best-effort and reflective: a runtime without these fields costs a debug line, never the boot.
+	 */
+	private static void openClientModLoadingWindow(ClassLoader cl, Object minecraft) {
+		try {
+			Class<?> loader = Class.forName("net.neoforged.neoforge.client.loading.ClientModLoader", false, cl);
+			Field loadingFlag = loader.getDeclaredField("loading");
+			loadingFlag.setAccessible(true);
+			loadingFlag.setBoolean(null, true);
+			Field mcField = loader.getDeclaredField("mc");
+			mcField.setAccessible(true);
+			mcField.set(null, minecraft);
+			Field completeFlag = loader.getDeclaredField("loadingComplete");
+			completeFlag.setAccessible(true);
+			completeFlag.setBoolean(null, false);
+			ForbricLog.debug("[Forbric/Lifecycle] opened NeoForge's client mod-loading window: ClientModLoader.loading=true, "
+					+ "mc=%s", minecraft == null ? "null" : minecraft.getClass().getName());
+		} catch (ClassNotFoundException | NoSuchFieldException absent) {
+			ForbricLog.debug("[Forbric/Lifecycle] no ClientModLoader loading window to open: %s",
+					String.valueOf(absent));
+		} catch (Throwable t) {
+			ForbricLog.warn("[Forbric/Lifecycle] could not open NeoForge's client mod-loading window — mods checking "
+					+ "ClientModLoader.isLoading() during client setup will see false", unwrap(t));
+		}
+		try {
+			Class<?> sided = Class.forName("net.neoforged.neoforge.common.util.LogicalSidedProvider", false, cl);
+			java.util.function.Supplier<Object> supplier = () -> minecraft;
+			sided.getMethod("setClient", java.util.function.Supplier.class).invoke(null, supplier);
+		} catch (ClassNotFoundException | NoSuchMethodException absent) {
+			ForbricLog.debug("[Forbric/Lifecycle] no NeoForge LogicalSidedProvider.setClient to point at the client: %s",
+					String.valueOf(absent));
+		} catch (Throwable t) {
+			ForbricLog.warn("[Forbric/Lifecycle] could not point NeoForge's LogicalSidedProvider at the client", unwrap(t));
+		}
+	}
+
+	/**
+	 * Closes the window {@link #openClientModLoadingWindow} opened: {@code ClientModLoader.loading = false} and
+	 * {@code loadingComplete = true}, the same pair genuine NeoForge's {@code finishModLoading} writes once its
+	 * loading chain ends. Called at the end of {@link #onNeoClientSetup}.
+	 */
+	private static void closeClientModLoadingWindow(ClassLoader cl) {
+		try {
+			Class<?> loader = Class.forName("net.neoforged.neoforge.client.loading.ClientModLoader", false, cl);
+			Field loadingFlag = loader.getDeclaredField("loading");
+			loadingFlag.setAccessible(true);
+			loadingFlag.setBoolean(null, false);
+			Field completeFlag = loader.getDeclaredField("loadingComplete");
+			completeFlag.setAccessible(true);
+			completeFlag.setBoolean(null, true);
+			ForbricLog.debug("[Forbric/Lifecycle] closed NeoForge's client mod-loading window: "
+					+ "ClientModLoader.loading=false, loadingComplete=true");
+		} catch (ClassNotFoundException | NoSuchFieldException absent) {
+			ForbricLog.debug("[Forbric/Lifecycle] no ClientModLoader loading window to close: %s",
+					String.valueOf(absent));
+		} catch (Throwable t) {
+			ForbricLog.warn("[Forbric/Lifecycle] could not close NeoForge's client mod-loading window", unwrap(t));
+		}
+	}
+
+	/**
 	 * Opens or closes the ROOT registry, which both ecosystems' {@code GameData} leaves alone.
 	 *
 	 * <p>Called immediately around the Fabric entrypoints rather than folded into {@link #unfreeze}: NeoForge's
@@ -2849,6 +2921,8 @@ public final class KernelLifecycle {
 		openLateConfigs(cl, Side.CLIENT, "the client setup lifecycle");
 		// And only then close the payload registration phase — see step 3c for why it cannot precede setup.
 		setupNeoForgeNetwork(cl, Side.CLIENT);
+		// Genuine NeoForge clears loading at the end of its own mod-loading chain; the kernel owns that chain now.
+		closeClientModLoadingWindow(cl);
 	}
 
 	/**
