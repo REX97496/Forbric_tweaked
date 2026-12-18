@@ -125,6 +125,14 @@ final class MixinAccessorRebind {
 			}
 			String asked = stringValue(invoker);
 			String name = asked == null ? method.name : asked;
+			if ("<init>".equals(name)) {
+				// An invoker named <init> is Mixin's factory invoker: Mixin looks for the target's constructor with the
+				// method's argument types and returns the new object as the method's return type (Sodium uses it for
+				// ChunkRenderTypeSet's private BitSet constructor). That is a member of the target like any other.
+				if (declaresFactoryConstructor(method, readable)) continue;
+				plan.unbound.add(name + ":" + method.desc);
+				continue;
+			}
 			String answer = readable.isEmpty() ? null
 					: answerMethod(base, readable, name, method.desc, (method.access & Opcodes.ACC_STATIC) != 0);
 			if (NAME_DECLARED.equals(answer)) continue;
@@ -161,7 +169,11 @@ final class MixinAccessorRebind {
 			return;
 		}
 		String asked = stringValue(accessor);
-		String name = asked == null ? method.name : asked;
+		// Mixin infers the field of a getter/setter accessor from the bean prefix (getIndex reads index), not from the
+		// full method name. Asking the target for a field called "getIndex" finds nothing, and with two int fields in
+		// the target the shape fallback cannot guess either, so a plain SpriteContents$FrameInfo accessor stayed
+		// unbound and threw when called. Derive the name the same way Mixin does before looking it up.
+		String name = asked != null ? asked : inferredFieldName(method.name);
 		String answer = readable.isEmpty() ? null
 				: answerField(base, readable, name, desc, (method.access & Opcodes.ACC_STATIC) != 0);
 		if (NAME_DECLARED.equals(answer)) return;
@@ -173,6 +185,45 @@ final class MixinAccessorRebind {
 		plan.points.add(accessor);
 		plan.aims.add(answer);
 		plan.described.add(method.name + " reads " + answer);
+	}
+
+	/**
+	 * Whether a static {@code @Invoker("<init>")} names a constructor the target really declares: the return type is
+	 * the target class and the constructor takes exactly the invoker's arguments. Mixin accepts this shape as its
+	 * factory invoker and generates {@code new Target(args)}; the ordinary method lookup would never find a
+	 * constructor because its descriptor returns void.
+	 */
+	static boolean declaresFactoryConstructor(MethodNode invoker, List<ClassNode> readable) {
+		if ((invoker.access & Opcodes.ACC_STATIC) == 0) return false;
+		Type ret = Type.getReturnType(invoker.desc);
+		if (ret.getSort() != Type.OBJECT) return false;
+		String ctorDesc = Type.getMethodDescriptor(Type.VOID_TYPE, Type.getArgumentTypes(invoker.desc));
+		for (ClassNode target : readable) {
+			if (!target.name.equals(ret.getInternalName())) continue;
+			for (MethodNode candidate : target.methods) {
+				if (candidate.name.equals("<init>") && candidate.desc.equals(ctorDesc)) return true;
+			}
+		}
+		return false;
+	}
+	/**
+	 * The field name an accessor method without an explicit {@code @Accessor} value asks for, following Mixin's
+	 * bean naming: {@code getIndex()} and {@code isReady()} read {@code index}/{@code ready}, and {@code setIndex(int)}
+	 * writes {@code index}. A method that does not use one of those prefixes asks for a field of its own name, which
+	 * is what Mixin does.
+	 */
+	static String inferredFieldName(String methodName) {
+		String stem;
+		if (methodName.startsWith("get") && methodName.length() > 3) {
+			stem = methodName.substring(3);
+		} else if (methodName.startsWith("is") && methodName.length() > 2) {
+			stem = methodName.substring(2);
+		} else if (methodName.startsWith("set") && methodName.length() > 3) {
+			stem = methodName.substring(3);
+		} else {
+			return methodName;
+		}
+		return Character.toLowerCase(stem.charAt(0)) + stem.substring(1);
 	}
 
 	/** Records the debug line for a name that is not there and has more than one member of its shape. */
