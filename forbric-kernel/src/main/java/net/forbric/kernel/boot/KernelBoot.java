@@ -575,6 +575,16 @@ public final class KernelBoot {
 			try (var in = loader.getGameResourceAsStream(name + ".class")) { return in != null; }
 			catch (java.io.IOException unavailable) { return false; }
 		}));
+		// fabric-item-api-v1's RegistryLoaderMixin wraps the MutableRegistry.add call inside
+		// RegistryDataLoader.loadElementFromResource; NeoForge's merged body has no such call (it decodes into
+		// Optional.ifPresentOrElse over a lambda whose capture omits the Resource), so the @WrapOperation anchor
+		// resolves nowhere and the handler is dropped. Passing the Resource into KernelFabricEnchantments
+		// .lookupConsumer keeps Fabric's enchantment modify hook running.
+		chain.register(TransformPhase.COREMOD,
+				new net.forbric.kernel.transform.FabricEnchantmentRegistryTransformer(name -> {
+			try (var in = loader.getGameResourceAsStream(name + ".class")) { return in != null; }
+			catch (java.io.IOException unavailable) { return false; }
+		}));
 		// Forge 1.21.1 declares forge:condition_codecs and three siblings; this base registers the same registry
 		// objects under neoforge:…, so Forge's own ObjectHolderRegistry could not find them at shutdown (26
 		// suppressed "Unable to find registry with key forge:… for mod forge" lines, measured 2026-11-13).

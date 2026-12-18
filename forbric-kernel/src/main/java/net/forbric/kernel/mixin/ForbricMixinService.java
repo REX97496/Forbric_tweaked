@@ -467,6 +467,11 @@ public final class ForbricMixinService
 		// but merged EnchantedCountIncreaseFunction.run stores getEnchantmentLevel's int result in slot 4 (slot 5 is
 		// the LivingEntity/float), so its optional injection skipped; the index moves to 4.
 		CuriosEnchantedCountMixinAdapter.adapt(node, this::mergedBaseNodeWithCode);
+		// …and fabric-item-api-v1's RegistryLoaderMixin @WrapOperation wraps MutableRegistry.add inside
+		// RegistryDataLoader.loadElementFromResource, which NeoForge replaced with Optional.ifPresentOrElse over a
+		// lambda whose capture omits the Resource; the dead handler is dropped and
+		// FabricEnchantmentRegistryTransformer's KernelFabricEnchantments.lookupConsumer call carries the hook.
+		FabricItemRegistryLoaderMixinAdapter.adapt(node, this::mergedBaseNodeWithCode);
 		// …and fabric-block-view-api-v2's ChunkRendererRegionBuilderMixin @Inject pair names the vanilla 2-arg
 		// RenderRegionCache.createRegion, which NeoForge's patch turned into a delegate; the body (the @Local(ordinal=1)
 		// ChunkInfo loop call to renderChunk and the final RETURN) is in createRegion(Level, SectionPos, boolean), so
