@@ -416,6 +416,11 @@ public final class ForbricMixinService
 		// are resolved and the selectors moved before FabricEntityMixinAnchors converts the two calls NeoForge
 		// replaced (BlockState.setBedOccupied / getBedOrientation).
 		FabricEntitySleepMixinAdapter.adapt(node, this::mergedBaseNodeWithCode);
+		// …and fabric-data-generation-api-v1's TagProviderMixin names a bare lambda$run$5 that the merge kept twice
+		// (NeoForge's five-argument instance lambda beside MinecraftForge's static three-argument one) with Yarn
+		// @At spellings, while AllCraftingRecipeJsonBuildersMixin selects the Yarn offerTo name the four recipe
+		// builders no longer declare; the refmap answers both and the handlers are moved before Mixin resolves them.
+		FabricDataGenMixinAdapter.adapt(node, this::mergedBaseNodeWithCode);
 		FabricEntityMixinAnchors.adapt(node, this::mergedBaseNodeWithCode);
 		FabricEnchantmentMixinAdapter.adapt(node, this::mergedBaseNodeWithCode);
 		FabricServerLanguageMixinAdapter.adapt(node, this::mergedBaseNodeWithCode);

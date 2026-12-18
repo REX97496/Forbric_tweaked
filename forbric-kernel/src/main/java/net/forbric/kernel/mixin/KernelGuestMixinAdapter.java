@@ -331,6 +331,10 @@ public final class KernelGuestMixinAdapter {
 				// IdMapper in vanilla), which the base therefore does not declare as written and which this repair
 				// points at the map it does declare — judged where the weave path will hand it to Mixin.
 				judged = MixinRetypedShadowBind.asLoaded(judged, resource);
+				// …and fabric-data-generation-api-v1's TagProviderMixin/AllCraftingRecipeJsonBuildersMixin are judged
+				// in the shapes this repair hands Mixin (the pinned five-argument lambda and the refmap's save name)
+				// instead of being auto-suppressed as UNFIT before the weave-time pass can read them.
+				judged = FabricDataGenMixinAdapter.asLoaded(judged, resource);
 				MixinFit.Result fit = MixinFit.evaluate(judged, resource,
 						net.forbric.kernel.classloading.DelegationPolicy::alwaysGame, added, nativeView);
 				List<String> groupFailures = MixinGroupConstraints.failures(MixinFit.parse(judged), resource, added);
