@@ -434,6 +434,11 @@ public final class ForbricMixinService
 		// ChunkInfo loop call to renderChunk and the final RETURN) is in createRegion(Level, SectionPos, boolean), so
 		// the selector and the call target move there and the boolean is added to both handlers' outer wrapper.
 		FabricBlockViewMixinAdapter.adapt(node, this::mergedBaseNodeWithCode);
+		// …and fabric-model-loading-api-v1's ModelLoaderBakerImplMixin wraps a call inside bake(ResourceLocation,
+		// ModelState), which NeoForge turned into a delegate; the body with bakeUncached(UnbakedModel, ModelState,
+		// Function) lives in the 3-arg bake, so the selector/target move there and the handler gains the Function
+		// argument (also added to its Operation.call bundle).
+		FabricModelLoadingMixinAdapter.adapt(node, this::mergedBaseNodeWithCode);
 		FabricBlockStateCodecMixinAdapter.adapt(node, this::mergedBaseNodeWithCode);
 		MixinPlayerWorldCallbackAdapter.adapt(node, this::mergedBaseNodeWithCode);
 		MixinFluidReactionAdapter.adapt(node, this::mergedBaseNodeWithCode);
