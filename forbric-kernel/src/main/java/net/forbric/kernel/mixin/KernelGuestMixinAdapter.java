@@ -335,6 +335,8 @@ public final class KernelGuestMixinAdapter {
 				// in the shapes this repair hands Mixin (the pinned five-argument lambda and the refmap's save name)
 				// instead of being auto-suppressed as UNFIT before the weave-time pass can read them.
 				judged = FabricDataGenMixinAdapter.asLoaded(judged, resource);
+				// Judge Yarn-spelled selectors through the guest's own refmap, exactly as Mixin will at apply time.
+				judged = MixinRefmapTargets.asLoaded(judged, MixinCapturedLocalsShim::refmapAnswer);
 				MixinFit.Result fit = MixinFit.evaluate(judged, resource,
 						net.forbric.kernel.classloading.DelegationPolicy::alwaysGame, added, nativeView);
 				List<String> groupFailures = MixinGroupConstraints.failures(MixinFit.parse(judged), resource, added);
