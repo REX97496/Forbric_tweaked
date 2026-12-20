@@ -6,6 +6,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 
 import net.forbric.kernel.remap.GuestJarRemap;
@@ -46,7 +47,12 @@ final class MixinAccessorRebind {
 	}
 
 	static void bind(ClassNode node, Function<String, ClassNode> base) {
-		Plan plan = plan(node, base);
+		bind(node, base, MixinCapturedLocalsShim::refmapAnswer);
+	}
+
+	static void bind(ClassNode node, Function<String, ClassNode> base,
+			BiFunction<String, String, String> refmap) {
+		Plan plan = plan(node, base, refmap);
 		if (plan == null) return;
 		for (String guess : plan.guesses) ForbricLog.debug("[Forbric/Accessor] %s", guess);
 		if (!plan.unbound.isEmpty()) {
@@ -73,7 +79,8 @@ final class MixinAccessorRebind {
 		private final Set<String> unbound = new LinkedHashSet<>();
 	}
 
-	private static Plan plan(ClassNode node, Function<String, ClassNode> base) {
+	private static Plan plan(ClassNode node, Function<String, ClassNode> base,
+			BiFunction<String, String, String> refmap) {
 		if (node == null) return null;
 		List<String> targets = MixinShadowFieldBind.targetsOf(node);
 		if (targets.isEmpty()) return null;
@@ -99,6 +106,8 @@ final class MixinAccessorRebind {
 			if (accessor == null) continue;
 			String asked = stringValue(accessor);
 			String name = asked == null ? field.name : asked;
+			if (refmapDeclaresField(node.name, asked != null ? asked : field.name, field.desc,
+					(field.access & Opcodes.ACC_STATIC) != 0, readable, refmap)) continue;
 			String answer = readable.isEmpty() ? null
 					: answerField(base, readable, name, field.desc, (field.access & Opcodes.ACC_STATIC) != 0);
 			if (NAME_DECLARED.equals(answer)) continue;
@@ -120,7 +129,7 @@ final class MixinAccessorRebind {
 				// from a field declaration, which is why the field loop above never sees AxeItemAccessor and friends.
 				AnnotationNode accessor = annotationIn(method.visibleAnnotations, ACCESSOR);
 				if (accessor == null) accessor = annotationIn(method.invisibleAnnotations, ACCESSOR);
-				if (accessor != null) accessorFieldName(node, base, readable, method, accessor, plan);
+				if (accessor != null) accessorFieldName(node, base, readable, method, accessor, plan, refmap);
 				continue;
 			}
 			String asked = stringValue(invoker);
@@ -133,6 +142,8 @@ final class MixinAccessorRebind {
 				plan.unbound.add(name + ":" + method.desc);
 				continue;
 			}
+			if (refmapDeclaresMethod(node.name, asked != null ? asked : method.name, method.desc,
+					(method.access & Opcodes.ACC_STATIC) != 0, readable, refmap)) continue;
 			String answer = readable.isEmpty() ? null
 					: answerMethod(base, readable, name, method.desc, (method.access & Opcodes.ACC_STATIC) != 0);
 			if (NAME_DECLARED.equals(answer)) continue;
@@ -157,7 +168,7 @@ final class MixinAccessorRebind {
 	 * and is left alone.
 	 */
 	private static void accessorFieldName(ClassNode node, Function<String, ClassNode> base, List<ClassNode> readable,
-			MethodNode method, AnnotationNode accessor, Plan plan) {
+			MethodNode method, AnnotationNode accessor, Plan plan, BiFunction<String, String, String> refmap) {
 		Type[] args = Type.getArgumentTypes(method.desc);
 		Type ret = Type.getReturnType(method.desc);
 		String desc;
@@ -174,6 +185,10 @@ final class MixinAccessorRebind {
 		// the target the shape fallback cannot guess either, so a plain SpriteContents$FrameInfo accessor stayed
 		// unbound and threw when called. Derive the name the same way Mixin does before looking it up.
 		String name = asked != null ? asked : inferredFieldName(method.name);
+		if (refmapDeclaresField(node.name, asked != null ? asked : method.name, desc,
+				(method.access & Opcodes.ACC_STATIC) != 0, readable, refmap)) return;
+		if (asked == null && refmapDeclaresField(node.name, name, desc,
+				(method.access & Opcodes.ACC_STATIC) != 0, readable, refmap)) return;
 		String answer = readable.isEmpty() ? null
 				: answerField(base, readable, name, desc, (method.access & Opcodes.ACC_STATIC) != 0);
 		if (NAME_DECLARED.equals(answer)) return;
@@ -284,6 +299,67 @@ final class MixinAccessorRebind {
 			}
 		}
 		return candidates.size() == 1 ? candidates.iterator().next() : null;
+	}
+
+	/**
+	 * Whether the guest's refmap already points this selector at a declared field of the target. Mixin applies the
+	 * refmap to the annotation during apply; this pre-check reads the annotation before that, so without this it
+	 * reports a member Mixin will resolve as unbound and may rewrite it to an unrelated same-shape field.
+	 */
+	private static boolean refmapDeclaresField(String mixinName, String selector, String desc, boolean isStatic,
+			List<ClassNode> readable, BiFunction<String, String, String> refmap) {
+		String mapped = mappedSelector(mixinName, selector, refmap);
+		if (mapped == null) return false;
+		int colon = mapped.lastIndexOf(':');
+		if (colon <= 0) return false;
+		if (!mapped.substring(colon + 1).equals(desc)) return false;
+		String mappedName = memberName(mapped.substring(0, colon));
+		for (ClassNode target : readable) {
+			for (FieldNode field : target.fields) {
+				if (field.name.equals(mappedName) && field.desc.equals(desc)
+						&& ((field.access & Opcodes.ACC_STATIC) != 0) == isStatic) return true;
+			}
+		}
+		return false;
+	}
+
+	/** The method-shaped sibling of {@link #refmapDeclaresField}. */
+	private static boolean refmapDeclaresMethod(String mixinName, String selector, String desc, boolean isStatic,
+			List<ClassNode> readable, BiFunction<String, String, String> refmap) {
+		String mapped = mappedSelector(mixinName, selector, refmap);
+		if (mapped == null) return false;
+		int paren = mapped.indexOf('(');
+		if (paren <= 0) return false;
+		if (!mapped.substring(paren).equals(desc)) return false;
+		String mappedName = memberName(mapped.substring(0, paren));
+		for (ClassNode target : readable) {
+			for (MethodNode method : target.methods) {
+				if (method.name.equals(mappedName) && method.desc.equals(desc)
+						&& ((method.access & Opcodes.ACC_STATIC) != 0) == isStatic) return true;
+			}
+		}
+		return false;
+	}
+
+	private static String mappedSelector(String mixinName, String selector,
+			BiFunction<String, String, String> refmap) {
+		if (selector == null || refmap == null) return null;
+		try {
+			return refmap.apply(mixinName, selector);
+		} catch (RuntimeException unreadable) {
+			return null;
+		}
+	}
+
+	/** The member name out of a refmap selector that may carry its owner (field: {@code owner:name:desc}). */
+	private static String memberName(String raw) {
+		int semi = raw.lastIndexOf(';');
+		if (semi >= 0) raw = raw.substring(semi + 1);
+		int slash = raw.lastIndexOf('/');
+		if (slash >= 0) raw = raw.substring(slash + 1);
+		int dot = raw.lastIndexOf('.');
+		if (dot >= 0) raw = raw.substring(dot + 1);
+		return raw;
 	}
 
 	private static AnnotationNode annotationIn(List<AnnotationNode> annotations, String desc) {

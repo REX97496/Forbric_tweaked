@@ -147,13 +147,17 @@ public final class GuestJarRemap {
 	 * that would have set it had been switched off by us rather than failing on its own.
 	 */
 	private static Map<String, Map<String, String>> readMixinSelectors(String refmap) {
+		return readMixinSelectors(refmap, false);
+	}
+
+	private static Map<String, Map<String, String>> readMixinSelectors(String refmap, boolean includeBareMembers) {
 		int start = refmap.indexOf("\"mappings\"");
 		if (start < 0) return new HashMap<>();
 		int data = refmap.indexOf("\"data\"", start);
 		String official = data > start ? refmap.substring(start, data) : refmap.substring(start);
 		String intermediate = data > start ? refmap.substring(data) : "";
-		Map<String, Map<String, String>> byOfficial = selectorBlocks(official);
-		Map<String, Map<String, String>> byIntermediary = selectorBlocks(intermediate);
+		Map<String, Map<String, String>> byOfficial = selectorBlocks(official, includeBareMembers);
+		Map<String, Map<String, String>> byIntermediary = selectorBlocks(intermediate, includeBareMembers);
 		Map<String, Map<String, String>> found = new HashMap<>();
 		for (Map.Entry<String, Map<String, String>> mixin : byOfficial.entrySet()) {
 			Map<String, String> answers = new HashMap<>(mixin.getValue());
@@ -174,6 +178,10 @@ public final class GuestJarRemap {
 
 	/** One refmap section, as mixin class to authored selector to the selector it stands for. */
 	private static Map<String, Map<String, String>> selectorBlocks(String section) {
+		return selectorBlocks(section, false);
+	}
+
+	private static Map<String, Map<String, String>> selectorBlocks(String section, boolean includeBareMembers) {
 		Map<String, Map<String, String>> found = new HashMap<>();
 		Matcher outer = MIXIN_BLOCK.matcher(section);
 		while (outer.find()) {
@@ -182,8 +190,12 @@ public final class GuestJarRemap {
 			while (inner.find()) {
 				String from = inner.group(1);
 				String to = inner.group(2);
-				// A selector is the Lowner;member form. A bare number pair or a plain name is not one.
-				if (!to.startsWith("L") || to.indexOf(';') < 0) continue;
+				// A selector is the Lowner;member form. A bare number pair or a plain name is not one; accessor
+				// rows may be bare remapped field/method selectors, which only the accessor-aware reader keeps.
+				boolean owned = to.startsWith("L") && to.indexOf(';') >= 0;
+				boolean bare = includeBareMembers
+						&& to.matches("[A-Za-z0-9_$<>]+[:(].*");
+				if (!owned && !bare) continue;
 				if (entries == null) entries = new HashMap<>();
 				entries.put(from, to);
 			}
@@ -267,6 +279,14 @@ public final class GuestJarRemap {
 	 */
 	public static Map<String, Map<String, String>> refmapSelectors(String refmapText) {
 		return readMixinSelectors(refmapText);
+	}
+
+	/**
+	 * Same rows, also keeping bare field/method selectors such as {@code "first": "container1:L…;"} that the
+	 * remapper leaves without an owner on accessor rows. Used by the accessor pre-check, not by injection matching.
+	 */
+	public static Map<String, Map<String, String>> refmapSelectorsIncludingBareMembers(String refmapText) {
+		return readMixinSelectors(refmapText, true);
 	}
 
 	private GuestJarRemap() {

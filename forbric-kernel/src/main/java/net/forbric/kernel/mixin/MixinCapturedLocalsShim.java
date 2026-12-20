@@ -296,7 +296,7 @@ public final class MixinCapturedLocalsShim {
 				try (InputStream in = zip.getInputStream(entry)) {
 					text = new String(in.readAllBytes(), StandardCharsets.UTF_8);
 				}
-				Map<String, String> block = GuestJarRemap.refmapSelectors(text).get(mixinName);
+				Map<String, String> block = GuestJarRemap.refmapSelectorsIncludingBareMembers(text).get(mixinName);
 				if (block != null) into.putAll(block);
 			}
 		} catch (IOException | RuntimeException unreadable) {
