@@ -1073,13 +1073,50 @@ public final class KernelClientSmoke {
 
 	private static void screenshotNow(Object minecraft, String what) {
 		try {
-			Class<?> screenshot = Class.forName("net.minecraft.client.Screenshot", true,
-					minecraft.getClass().getClassLoader());
-			screenshot.getMethod("grab", minecraft.getClass(), boolean.class).invoke(null, minecraft, false);
+			grabScreenshot(minecraft, null);
 			ForbricLog.info("[Forbric/ClientSmoke] screenshot requested at world tick %d: %s", worldTicks, what);
 		} catch (Throwable t) {
 			ForbricLog.warn("[Forbric/ClientSmoke] could not take a screenshot (%s): %s", what, String.valueOf(t));
 		}
+	}
+
+	/**
+	 * Requests a framebuffer screenshot through whichever {@code Screenshot.grab} spelling this Minecraft line has.
+	 *
+	 * <p>26.2 exposes {@code grab(Minecraft, boolean)}; 1.21.1 only has the file/target form
+	 * {@code grab(File gameDirectory, String name, RenderTarget target, Consumer<Component>)} (plus a five-argument
+	 * spelling with a scale in other lines). Keeping the dispatch here means every smoke screenshot path works on
+	 * both the modern and the 1.21.1 client.
+	 */
+	private static void grabScreenshot(Object minecraft, String namedFile) throws Exception {
+		ClassLoader cl = minecraft.getClass().getClassLoader();
+		Class<?> screenshot = Class.forName("net.minecraft.client.Screenshot", true, cl);
+		if (namedFile == null) {
+			try {
+				screenshot.getMethod("grab", minecraft.getClass(), boolean.class).invoke(null, minecraft, false);
+				return;
+			} catch (NoSuchMethodException legacySignature) {
+				ForbricLog.debug("[Forbric/ClientSmoke] Screenshot.grab(Minecraft, boolean) absent (%s); trying the file/target form",
+						legacySignature.toString());
+			}
+		}
+		Object target = invoke(minecraft, "getMainRenderTarget");
+		Class<?> targetType = Class.forName("com.mojang.blaze3d.pipeline.RenderTarget", false, cl);
+		java.util.function.Consumer<Object> done = message -> { };
+		Object gameDirectory = fieldValue(minecraft, "gameDirectory");
+		if (namedFile != null) {
+			try {
+				screenshot.getMethod("grab", java.io.File.class, String.class, targetType, int.class,
+						java.util.function.Consumer.class)
+						.invoke(null, gameDirectory, namedFile, target, 1, done);
+				return;
+			} catch (NoSuchMethodException fourArgumentFileForm) {
+				ForbricLog.debug("[Forbric/ClientSmoke] scaled Screenshot.grab absent (%s); using the unscaled file/target form",
+						fourArgumentFileForm.toString());
+			}
+		}
+		screenshot.getMethod("grab", java.io.File.class, String.class, targetType,
+				java.util.function.Consumer.class).invoke(null, gameDirectory, namedFile, target, done);
 	}
 
 	/** The world facts the verdict is made of, read on the server thread. */
@@ -1953,14 +1990,7 @@ public final class KernelClientSmoke {
 	/** Saves the last drawn frame as {@code <gameDir>/screenshots/<file>}, so a picture can be paired with its mod. */
 	private static void shootNamed(Object minecraft, String file) {
 		try {
-			ClassLoader cl = minecraft.getClass().getClassLoader();
-			Object target = invoke(fieldValue(minecraft, "gameRenderer"), "mainRenderTarget");
-			Class<?> targetType = Class.forName("com.mojang.blaze3d.pipeline.RenderTarget", false, cl);
-			java.util.function.Consumer<Object> done = message -> { };
-			Class.forName("net.minecraft.client.Screenshot", true, cl)
-					.getMethod("grab", java.io.File.class, String.class, targetType, int.class,
-							java.util.function.Consumer.class)
-					.invoke(null, fieldValue(minecraft, "gameDirectory"), file, target, 1, done);
+			grabScreenshot(minecraft, file);
 			ForbricLog.info("[Forbric/ClientSmoke] screenshot %s requested at world tick %d", file, worldTicks);
 		} catch (Throwable t) {
 			ForbricLog.warn("[Forbric/ClientSmoke] could not take screenshot %s: %s", file, String.valueOf(t));
@@ -1969,8 +1999,7 @@ public final class KernelClientSmoke {
 
 	private static void shoot(Object minecraft) {
 		try {
-			Class.forName("net.minecraft.client.Screenshot", true, minecraft.getClass().getClassLoader())
-					.getMethod("grab", minecraft.getClass(), boolean.class).invoke(null, minecraft, false);
+			grabScreenshot(minecraft, null);
 			ForbricLog.info("[Forbric/ClientSmoke] screenshot of the pause menu's mods button requested");
 		} catch (Throwable t) {
 			ForbricLog.warn("[Forbric/ClientSmoke] could not screenshot the pause menu", t);
@@ -2342,10 +2371,7 @@ public final class KernelClientSmoke {
 	private static void screenshotIfDue(Object minecraft) {
 		if (!screenshotDue(System.getProperty(SCREENSHOTS, ""), worldTicks) || !shotsTaken.add(worldTicks)) return;
 		try {
-			Class<?> screenshot = Class.forName("net.minecraft.client.Screenshot", true,
-					minecraft.getClass().getClassLoader());
-			java.lang.reflect.Method grab = screenshot.getMethod("grab", minecraft.getClass(), boolean.class);
-			grab.invoke(null, minecraft, false);
+			grabScreenshot(minecraft, null);
 			ForbricLog.info("[Forbric/ClientSmoke] screenshot requested at world tick %d", worldTicks);
 		} catch (Throwable t) {
 			ForbricLog.warn("[Forbric/ClientSmoke] could not take a screenshot at world tick %d: %s", worldTicks,
@@ -2604,8 +2630,7 @@ public final class KernelClientSmoke {
 
 	private static void screenshotCreative(Object minecraft, String moment) {
 		try {
-			Class.forName("net.minecraft.client.Screenshot", true, minecraft.getClass().getClassLoader())
-					.getMethod("grab", minecraft.getClass(), boolean.class).invoke(null, minecraft, false);
+			grabScreenshot(minecraft, null);
 			ForbricLog.info("[Forbric/ClientSmoke] creative search: screenshot requested %s", moment);
 		} catch (Throwable t) {
 			ForbricLog.warn("[Forbric/ClientSmoke] creative search: could not take a screenshot %s: %s", moment,
