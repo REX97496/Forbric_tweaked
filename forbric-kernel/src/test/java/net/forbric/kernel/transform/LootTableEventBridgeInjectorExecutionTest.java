@@ -91,6 +91,7 @@ class LootTableEventBridgeInjectorExecutionTest {
 						public net.minecraft.core.Holder<?> holder;
 						public void fabric$setHolder(net.minecraft.core.Holder<?> holder) { this.holder = holder; }
 						public final List<String> pools;
+						public List<String> fabric_getPools() { return pools; }
 
 						public LootTable(List<String> pools) {
 							this.pools = List.copyOf(pools);

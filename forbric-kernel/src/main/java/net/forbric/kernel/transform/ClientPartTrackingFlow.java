@@ -31,7 +31,8 @@ import org.objectweb.asm.tree.analysis.Value;
  * Two questions, both answered by abstract interpretation of the method rather than by the shape of its instructions:
  * <ul>
  *   <li>Does what NeoForge's {@code getParts()} returns reach an {@code add}/{@code addAll} into
- *       {@code ClientLevel.dragonParts}? The parts may be handed over directly, kept in a local, wrapped or copied by
+ *       {@code ClientLevel.dragonParts} (or a {@code put} into {@code ClientLevel.partEntities}, the map the 1.21.1
+ *       base keeps instead)? The parts may be handed over directly, kept in a local, wrapped or copied by
  *       the collection libraries the game ships ({@code Arrays.asList}, {@code List.of}, a stream, a copying
  *       constructor, {@code requireNonNullElse}), walked element by element, or added by a function applied to them
  *       ({@code forEach(dragonParts::add)}, or a lambda of this class whose body adds what it is given). The list may be
@@ -62,7 +63,6 @@ final class ClientPartTrackingFlow {
 
 	/** Whether {@code start} adds NeoForge's parts into dragonParts and null-tests every MinecraftForge part array it reads. */
 	static boolean tracksNeoForgeParts(ClassNode owner, MethodNode start) {
-		if (registersIntoTheMapThisBaseKeeps(owner, start)) return true;
 		Flows flows = new Flows(owner, 0, null);
 		try {
 			new FlowAnalyzer(flows).analyze(owner.name, start);
@@ -70,39 +70,6 @@ final class ClientPartTrackingFlow {
 			return false;
 		}
 		return flows.registers && !flows.unchecked;
-	}
-
-	/**
-	 * Whether {@code start} already hands NeoForge's parts to the map this base keeps them in.
-	 *
-	 * <p>On the 1.21.1 merged base {@code ClientLevel} has no {@code dragonParts} list at all: it keeps
-	 * {@code partEntities}, an {@code Int2ObjectMap<PartEntity<?>>}, and {@code onTrackingStart} loops over NeoForge's
-	 * {@code getParts()} array calling {@code partEntities.put(id, part)}. That is the same outcome this repair exists to
-	 * produce — NeoForge's parts end up registered on the client and MinecraftForge's {@code getParts()} array, which is
-	 * null for every NeoForge mod's entity, is never read at all — so the flow analysis above, written for the shape
-	 * where both families' arrays exist, has nothing to judge.
-	 */
-	private static boolean registersIntoTheMapThisBaseKeeps(ClassNode owner, MethodNode start) {
-		boolean readsNeoParts = false;
-		boolean putsIntoLevelMap = false;
-		for (AbstractInsnNode insn : start.instructions) {
-			if (insn instanceof MethodInsnNode call && call.owner.equals(ENTITY) && call.name.equals("getParts")
-					&& call.desc.equals(NEO_GET_PARTS)) {
-				readsNeoParts = true;
-			}
-			if (insn instanceof FieldInsnNode field && field.getOpcode() == Opcodes.GETFIELD && field.owner.equals(LEVEL)
-					&& field.desc.equals("Lit/unimi/dsi/fastutil/ints/Int2ObjectMap;")) {
-				putsIntoLevelMap = true;
-			}
-		}
-		if (!readsNeoParts || !putsIntoLevelMap) return false;
-		for (AbstractInsnNode insn : start.instructions) {
-			if (insn instanceof MethodInsnNode call && call.name.equals("put") && call.getOpcode() == Opcodes.INVOKEINTERFACE
-					&& call.owner.equals("it/unimi/dsi/fastutil/ints/Int2ObjectMap")) {
-				return true;
-			}
-		}
-		return false;
 	}
 
 	/**
@@ -337,6 +304,7 @@ final class ClientPartTrackingFlow {
 			boolean orElse = isStatic && call.owner.equals(OBJECTS) && (call.name.equals("requireNonNullElse") || call.name.equals("requireNonNullElseGet"));
 			for (int i = 0; i < values.size(); i++) if (!(orElse && i == 0)) use(values.get(i));
 			if (adds(call.owner, call.name, isStatic, values)) registers = true;
+			if (putsIntoLevelMap(call, isStatic, values)) registers = true;
 			if (values.stream().anyMatch(Flow::adder) && values.stream().anyMatch(Flow::neo)) registers = true;
 
 			Type result = Type.getReturnType(call.desc);
@@ -409,6 +377,21 @@ final class ClientPartTrackingFlow {
 				return false;
 			}
 			return inner.registers;
+		}
+
+		/** A put of NeoForge's parts into {@code ClientLevel.partEntities}, the map the 1.21.1 base keeps instead of dragonParts. */
+		private static boolean putsIntoLevelMap(MethodInsnNode call, boolean isStatic, List<? extends Flow> values) {
+			if (isStatic || call.getOpcode() != Opcodes.INVOKEINTERFACE || !call.owner.equals("it/unimi/dsi/fastutil/ints/Int2ObjectMap")
+					|| !call.name.equals("put") || values.size() < 3) return false;
+			boolean levelMap = false;
+			for (AbstractInsnNode origin : values.get(0).origins()) {
+				if (origin instanceof FieldInsnNode field && field.getOpcode() == Opcodes.GETFIELD && field.owner.equals(LEVEL)
+						&& field.name.equals("partEntities") && field.desc.equals("Lit/unimi/dsi/fastutil/ints/Int2ObjectMap;")) {
+					levelMap = true;
+					break;
+				}
+			}
+			return levelMap && values.get(values.size() - 1).neo();
 		}
 
 		/** An add into dragonParts with NeoForge's parts among what is added. */

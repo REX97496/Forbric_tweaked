@@ -125,6 +125,9 @@ class KernelLifecycleFailureReportingTest {
 		boolean priority = false;
 		for (AbstractInsnNode insn : deliver.instructions.toArray()) {
 			if (insn instanceof org.objectweb.asm.tree.LdcInsnNode ldc && "net.neoforged.bus.api.EventPriority".equals(ldc.cst)) priority = true;
+			// Round 268 moved the paired Forge name into LegacyForeignType.EVENT_PRIORITY.
+			if (insn instanceof org.objectweb.asm.tree.FieldInsnNode field
+					&& "net/forbric/api/LegacyForeignType".equals(field.owner) && "EVENT_PRIORITY".equals(field.name)) priority = true;
 		}
 		assertTrue(priority, "deliverModBusEvent must use ModContainer.acceptEvent(EventPriority, Event)");
 	}

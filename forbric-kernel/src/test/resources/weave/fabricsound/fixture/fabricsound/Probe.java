@@ -24,8 +24,9 @@ public class Probe {
 
 		@Override
 		public CompletableFuture<?> getAudioStream(SoundBufferLibrary library, Identifier path, boolean loop) {
-			// Frame 0 is this method, frame 1 the instance's getStream default, frame 2 whoever called that.
-			StackWalker.StackFrame caller = StackWalker.getInstance().walk(frames -> frames.skip(2).findFirst()).orElseThrow();
+			// Frame 0 is this method, frame 1 KernelSounds.stream, frame 2 the instance's getStream default,
+			// frame 3 whoever called that.
+			StackWalker.StackFrame caller = StackWalker.getInstance().walk(frames -> frames.skip(3).findFirst()).orElseThrow();
 			askedBy = !caller.getClassName().equals(SoundEngine.class.getName()) ? caller.getClassName()
 					: caller.getMethodName().equals("play") ? "play" : caller.getMethodName().endsWith("getStream") ? "merged-handler" : caller.getMethodName();
 			return CompletableFuture.completedFuture("custom:" + path.path());
