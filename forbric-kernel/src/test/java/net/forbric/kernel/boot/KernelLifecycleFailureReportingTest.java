@@ -132,6 +132,38 @@ class KernelLifecycleFailureReportingTest {
 		assertTrue(priority, "deliverModBusEvent must use ModContainer.acceptEvent(EventPriority, Event)");
 	}
 
+	/**
+	 * {@code startBus} hands its {@code api} argument to {@code Class.forName}, which takes a dotted binary name.
+	 * Passing {@code LegacyForeignType.I_EVENT_BUS.internal(...)} there (slash form) left NeoForge.EVENT_BUS
+	 * present but never started, silently killing every NeoForge game-event listener of every mod.
+	 */
+	@Test
+	void theNeoForgeBusIsStartedThroughItsBinaryName() throws Exception {
+		ClassNode node = compiled();
+		assertTrue(node != null,
+				"KernelLifecycle not found in the compiled src/main classes, which exist before any test runs");
+		MethodNode start = node.methods.stream().filter(m -> "startGameBuses".equals(m.name)).findFirst()
+				.orElseThrow(() -> new AssertionError("startGameBuses is gone"));
+		AbstractInsnNode[] insns = start.instructions.toArray();
+		boolean binary = false;
+		for (int i = 0; i < insns.length; i++) {
+			if (!(insns[i] instanceof org.objectweb.asm.tree.FieldInsnNode field)) continue;
+			if (!"net/forbric/api/LegacyForeignType".equals(field.owner) || !"I_EVENT_BUS".equals(field.name)) continue;
+			for (int j = i + 1; j < insns.length; j++) {
+				if (insns[j].getOpcode() < 0) continue;
+				if (insns[j] instanceof MethodInsnNode call && "net/forbric/api/LegacyForeignType".equals(call.owner)) {
+					if ("internal".equals(call.name)) {
+						throw new AssertionError("startGameBuses passes I_EVENT_BUS.internal(...) to Class.forName: "
+								+ "NeoForge.EVENT_BUS would not start");
+					}
+					if ("binary".equals(call.name)) binary = true;
+					break;
+				}
+			}
+		}
+		assertTrue(binary, "startGameBuses must pass LegacyForeignType.I_EVENT_BUS.binary(...) as the Class.forName name");
+	}
+
 	private static ClassNode compiled() throws Exception {
 		Path file = Path.of(System.getProperty("user.dir"), "build", "classes", "java", "main",
 				"net", "forbric", "kernel", "boot", "KernelLifecycle.class");

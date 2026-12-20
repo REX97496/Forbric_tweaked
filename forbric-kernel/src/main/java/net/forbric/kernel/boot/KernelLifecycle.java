@@ -684,7 +684,7 @@ public final class KernelLifecycle {
 		GameEventMultiplexer.install(cl, side.isClient());
 		GameEventMultiplexer.installDataMapWatch(cl);
 		startBus(cl, "net.neoforged.neoforge.common.NeoForge", "EVENT_BUS",
-				LegacyForeignType.I_EVENT_BUS.internal(Ecosystem.NEOFORGE), "start", "NeoForge.EVENT_BUS");
+				LegacyForeignType.I_EVENT_BUS.binary(Ecosystem.NEOFORGE), "start", "NeoForge.EVENT_BUS");
 		startBus(cl, "net.minecraftforge.eventbus.api.bus.BusGroup", "DEFAULT",
 				"net.minecraftforge.eventbus.api.bus.BusGroup", "startup", "Forge BusGroup.DEFAULT");
 	}
