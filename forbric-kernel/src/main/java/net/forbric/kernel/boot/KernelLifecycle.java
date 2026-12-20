@@ -31,6 +31,7 @@ import net.forbric.api.Ecosystem;
 import net.forbric.api.EventBridges;
 import net.forbric.api.GameEventBridge;
 import net.forbric.api.ForeignType;
+import net.forbric.api.LegacyForeignType;
 import net.forbric.kernel.util.ForbricLog;
 import net.forbric.kernel.util.Reflect;
 import net.forbric.kernel.fabric.KernelFabricLoader;
@@ -419,7 +420,7 @@ public final class KernelLifecycle {
 	 */
 	private static void bridgeForgeSidedProviders(ClassLoader cl) {
 		try {
-			Class<?> provider = Class.forName("net.minecraftforge.common.util.LogicalSidedProvider", false, cl);
+			Class<?> provider = Class.forName(LegacyForeignType.LOGICAL_SIDED_PROVIDER.binary(Ecosystem.FORGE), false, cl);
 			java.util.function.Supplier<Object> clientSupplier = () -> {
 				try {
 					return Class.forName("net.minecraft.client.Minecraft", false, cl).getMethod("getInstance").invoke(null);
@@ -683,7 +684,7 @@ public final class KernelLifecycle {
 		GameEventMultiplexer.install(cl, side.isClient());
 		GameEventMultiplexer.installDataMapWatch(cl);
 		startBus(cl, "net.neoforged.neoforge.common.NeoForge", "EVENT_BUS",
-				"net.neoforged.bus.api.IEventBus", "start", "NeoForge.EVENT_BUS");
+				LegacyForeignType.I_EVENT_BUS.internal(Ecosystem.NEOFORGE), "start", "NeoForge.EVENT_BUS");
 		startBus(cl, "net.minecraftforge.eventbus.api.bus.BusGroup", "DEFAULT",
 				"net.minecraftforge.eventbus.api.bus.BusGroup", "startup", "Forge BusGroup.DEFAULT");
 	}
@@ -767,7 +768,7 @@ public final class KernelLifecycle {
 			baselineBus = bus;
 			baselineContainer = container;
 			Class<?> neoForgeMod = Class.forName("net.neoforged.neoforge.common.NeoForgeMod", false, cl);
-			Class<?> iEventBus = Class.forName("net.neoforged.bus.api.IEventBus", false, cl);
+			Class<?> iEventBus = Class.forName(LegacyForeignType.I_EVENT_BUS.binary(Ecosystem.NEOFORGE), false, cl);
 			Class<?> modContainer = Class.forName(ForeignType.MOD_CONTAINER.binary(Ecosystem.NEOFORGE), false, cl);
 			neoForgeMod.getConstructor(iEventBus, distClass, modContainer)
 					.newInstance(bus, dist, container);
@@ -1253,7 +1254,7 @@ public final class KernelLifecycle {
 	private static void registerNeoForgeClientContent(ClassLoader cl) {
 		try {
 			Class<?> clientMod = Class.forName("net.neoforged.neoforge.client.ClientNeoForgeMod", false, cl);
-			Class<?> iEventBus = Class.forName("net.neoforged.bus.api.IEventBus", false, cl);
+			Class<?> iEventBus = Class.forName(LegacyForeignType.I_EVENT_BUS.binary(Ecosystem.NEOFORGE), false, cl);
 			Class<?> modContainer = Class.forName(ForeignType.MOD_CONTAINER.binary(Ecosystem.NEOFORGE), false, cl);
 			clientMod.getConstructor(iEventBus, modContainer).newInstance(baselineBus, baselineContainer);
 			ForbricLog.info("[Forbric/Lifecycle] constructed ClientNeoForgeMod on the baseline bus");
@@ -1408,7 +1409,7 @@ public final class KernelLifecycle {
 		try {
 			Class<?> eventCls = Class.forName(
 					"net.neoforged.neoforge.registries.DataPackRegistryEvent$NewRegistry", false, cl);
-			Class<?> busCls = Class.forName("net.neoforged.bus.api.IEventBus", false, cl);
+			Class<?> busCls = Class.forName(LegacyForeignType.I_EVENT_BUS.binary(Ecosystem.NEOFORGE), false, cl);
 			Class<?> baseEvent = Class.forName("net.neoforged.bus.api.Event", false, cl);
 			Class<?> hooksCls = Class.forName(
 					"net.neoforged.neoforge.registries.DataPackRegistriesHooks", false, cl);
@@ -1932,7 +1933,7 @@ public final class KernelLifecycle {
 		Method phased = null;
 		Object[] phases = null;
 		try {
-			Class<?> priority = Class.forName("net.neoforged.bus.api.EventPriority", false, cl);
+			Class<?> priority = Class.forName(LegacyForeignType.EVENT_PRIORITY.binary(Ecosystem.NEOFORGE), false, cl);
 			phased = modContainerClass(cl).getMethod("acceptEvent", priority, Class.forName("net.neoforged.bus.api.Event", false, cl));
 			phases = priority.getEnumConstants();
 		} catch (ReflectiveOperationException | LinkageError single) {
@@ -2384,7 +2385,7 @@ public final class KernelLifecycle {
 					+ "ClientModLoader.isLoading() during client setup will see false", unwrap(t));
 		}
 		try {
-			Class<?> sided = Class.forName("net.neoforged.neoforge.common.util.LogicalSidedProvider", false, cl);
+			Class<?> sided = Class.forName(LegacyForeignType.LOGICAL_SIDED_PROVIDER.binary(Ecosystem.NEOFORGE), false, cl);
 			java.util.function.Supplier<Object> supplier = () -> minecraft;
 			sided.getMethod("setClient", java.util.function.Supplier.class).invoke(null, supplier);
 		} catch (ClassNotFoundException | NoSuchMethodException absent) {

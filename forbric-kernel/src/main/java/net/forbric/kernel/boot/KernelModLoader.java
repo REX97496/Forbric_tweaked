@@ -32,6 +32,7 @@ import net.forbric.api.ModPresence;
 import net.forbric.api.Side;
 import net.forbric.api.Ecosystem;
 import net.forbric.api.ForeignType;
+import net.forbric.api.LegacyForeignType;
 import net.forbric.kernel.discovery.ForbricModDiscoverer;
 import net.forbric.kernel.discovery.ModAnnotationScanner;
 import net.forbric.kernel.metadata.forge.LanguageProviders;
@@ -1135,7 +1136,7 @@ public final class KernelModLoader {
 	private static Object constructNeoMod(ClassLoader cl, String className, Object bus, Object container,
 			Side side) throws Exception {
 		Class<?> modCls = Class.forName(className, true, cl);
-		Class<?> iEventBus = Class.forName("net.neoforged.bus.api.IEventBus", false, cl);
+		Class<?> iEventBus = Class.forName(LegacyForeignType.I_EVENT_BUS.binary(Ecosystem.NEOFORGE), false, cl);
 		Class<?> distClass = Class.forName(ForeignType.DIST.binary(Ecosystem.NEOFORGE), false, cl);
 		Class<?> modContainer = Class.forName(ForeignType.MOD_CONTAINER.binary(Ecosystem.NEOFORGE), false, cl);
 		Object dist = Enum.valueOf(distClass.asSubclass(Enum.class), side.distName());

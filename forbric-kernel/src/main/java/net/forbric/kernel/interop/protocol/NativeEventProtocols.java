@@ -3,6 +3,7 @@ package net.forbric.kernel.interop.protocol;
 import net.forbric.api.NativeEventDelivery;
 import net.forbric.api.ForeignType;
 import net.forbric.api.Ecosystem;
+import net.forbric.api.LegacyForeignType;
 
 /** The observer forwards' published SDK hook/event contracts. The generic proof discovers all caller classes. */
 public final class NativeEventProtocols {
@@ -17,6 +18,6 @@ public final class NativeEventProtocols {
         NativeEventDelivery.register(new NativeEventDelivery.Contract(id,
             new NativeEventDelivery.Hook(ForeignType.EVENT_FACTORY.internal(Ecosystem.NEOFORGE),method,descriptor),
             new NativeEventDelivery.Hook(ForeignType.EVENT_FACTORY.internal(Ecosystem.FORGE),method,descriptor),event,
-            new NativeEventDelivery.Hook("net/neoforged/bus/api/IEventBus","post","(Lnet/neoforged/bus/api/Event;)Lnet/neoforged/bus/api/Event;")));
+            new NativeEventDelivery.Hook(LegacyForeignType.I_EVENT_BUS.internal(Ecosystem.NEOFORGE),"post","(Lnet/neoforged/bus/api/Event;)Lnet/neoforged/bus/api/Event;")));
     }
 }

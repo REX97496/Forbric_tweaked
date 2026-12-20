@@ -22,6 +22,7 @@ import java.util.List;
 
 import net.forbric.api.Ecosystem;
 import net.forbric.api.ForeignType;
+import net.forbric.api.LegacyForeignType;
 import net.forbric.kernel.util.ForbricLog;
 import net.forbric.kernel.util.Reflect;
 
@@ -60,7 +61,7 @@ public final class KernelForgeBaseline {
 			// fall through: EventBus 7's BusGroup is the marker of the modern carrier
 		}
 		try {
-			Class.forName("net.minecraftforge.eventbus.api.IEventBus", false, cl);
+			Class.forName(LegacyForeignType.I_EVENT_BUS.binary(Ecosystem.FORGE), false, cl);
 			return true;
 		} catch (Throwable absent) {
 			return false;
@@ -159,7 +160,7 @@ public final class KernelForgeBaseline {
 				((Field) regs).setAccessible(true);
 				if (((Field) regs).get(null) instanceof java.util.List<?> list) {
 					waiting = list.size();
-					Field factory = Class.forName("net.minecraftforge.registries.DeferredRegister", false, cl)
+					Field factory = Class.forName(ForeignType.DEFERRED_REGISTER.binary(Ecosystem.FORGE), false, cl)
 							.getDeclaredField("registryFactory");
 					factory.setAccessible(true);
 					for (Object registrar : list) if (factory.get(registrar) != null) withFactory++;

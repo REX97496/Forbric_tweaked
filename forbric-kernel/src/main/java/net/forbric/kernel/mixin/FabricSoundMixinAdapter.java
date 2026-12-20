@@ -18,7 +18,7 @@ public final class FabricSoundMixinAdapter {
   for(var list:Arrays.asList(handler.visibleAnnotations,handler.invisibleAnnotations))if(list!=null&&list.stream().anyMatch(a->a.desc.equals("Lorg/spongepowered/asm/mixin/injection/Group;")))return 0;
   ClassNode declaration=targets.apply(sound),engine=targets.apply(ENGINE);if(declaration==null||engine==null)return 0;
   MethodNode fallback=declaration.methods.stream().filter(m->m.name.equals("getStream")&&m.desc.equals(FabricSoundContractTransformer.DESC)).findFirst().orElse(null);if(fallback==null)return 0;
-  int dispatch=0;for(var i:fallback.instructions)if(i instanceof MethodInsnNode c&&c.owner.equals(FabricSoundContractTransformer.API)&&c.name.equals("getAudioStream"))dispatch++;if(dispatch!=1)return 0;
+  int dispatch=0;for(var i:fallback.instructions)if(i instanceof MethodInsnNode c&&c.getOpcode()==Opcodes.INVOKESTATIC&&c.owner.equals(FabricSoundContractTransformer.HELPER)&&c.name.equals("stream")&&c.desc.equals(FabricSoundContractTransformer.HELPER_DESC))dispatch++;if(dispatch!=1)return 0;
   MethodNode play=engine.methods.stream().filter(m->m.name.equals("play")&&m.desc.equals("(L"+sound+";)Lnet/minecraft/client/sounds/SoundEngine$PlayResult;")).findFirst().orElse(null);if(play==null)return 0;
   int calls=0;for(var i:play.instructions)if(i instanceof MethodInsnNode c&&c.owner.equals(sound)&&c.name.equals("getStream")&&c.desc.equals(FabricSoundContractTransformer.DESC))calls++;if(calls!=1)return 0;
   AnnotationNode redirect=MixinFit.injectorOf(handler);if(redirect==null||MixinFit.atNodes(redirect).size()!=1)return 0;AnnotationNode at=MixinFit.atNodes(redirect).getFirst();

@@ -34,6 +34,7 @@ import net.forbric.api.Side;
 import net.forbric.api.Ecosystem;
 import net.forbric.api.ModCatalog;
 import net.forbric.api.ForeignType;
+import net.forbric.api.LegacyForeignType;
 import net.forbric.kernel.classloading.ForbricClassLoader;
 import net.forbric.kernel.discovery.ModAnnotationScanner;
 import net.forbric.kernel.util.ForbricLog;
@@ -436,7 +437,7 @@ public final class KernelEventSubscribers {
 				return new ForgeBusApi(defaultGroup, fmlRegister, busGroupRegister, false, null);
 			} catch (Throwable t) {
 				try {
-					Class<?> busType = Class.forName("net.minecraftforge.eventbus.api.IEventBus", false, cl);
+					Class<?> busType = Class.forName(LegacyForeignType.I_EVENT_BUS.binary(Ecosystem.FORGE), false, cl);
 					Object gameBus = Class.forName("net.minecraftforge.common.MinecraftForge", false, cl)
 							.getField("EVENT_BUS").get(null);
 					java.lang.reflect.Method register = busType.getMethod("register", Object.class);
@@ -462,7 +463,7 @@ public final class KernelEventSubscribers {
 						Class.forName("net.neoforged.bus.api.SubscribeEvent", false, cl),
 						Class.forName("net.neoforged.bus.api.Event", false, cl),
 						Class.forName(ForeignType.MOD_BUS_EVENT.binary(Ecosystem.NEOFORGE), false, cl),
-						Class.forName("net.neoforged.bus.api.IEventBus", false, cl).getMethod("register", Object.class));
+						Class.forName(LegacyForeignType.I_EVENT_BUS.binary(Ecosystem.NEOFORGE), false, cl).getMethod("register", Object.class));
 			} catch (Throwable t) {
 				ForbricLog.debug("[Forbric/EBS] NeoForge bus API absent");
 				return null;

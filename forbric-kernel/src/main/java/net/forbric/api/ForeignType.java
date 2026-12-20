@@ -62,6 +62,8 @@ public enum ForeignType {
 			"net.neoforged.fml.config.ConfigTracker"),
 	CONFIGURABLE("net.minecraftforge.forgespi.language.IConfigurable",
 			"net.neoforged.neoforgespi.language.IConfigurable"),
+	DEFERRED_REGISTER("net.minecraftforge.registries.DeferredRegister",
+			"net.neoforged.neoforge.registries.DeferredRegister"),
 	DIST("net.minecraftforge.api.distmarker.Dist",
 			"net.neoforged.api.distmarker.Dist"),
 	EVENT_HOOKS("net.minecraftforge.common.ForgeHooks",

@@ -2,6 +2,8 @@
 package net.forbric.kernel.transform;
 
 import java.util.function.Predicate;
+import net.forbric.api.Ecosystem;
+import net.forbric.api.ForeignType;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.InsnNode;
@@ -27,7 +29,7 @@ import org.objectweb.asm.ClassWriter;
  */
 public final class ForgeRegistryNameFallbackTransformer implements ClassTransformer {
 	public static final String PROPERTY = "forbric.forgeRegistryNames";
-	public static final String TARGET = "net/minecraftforge/registries/RegistryManager";
+	public static final String TARGET = ForeignType.REGISTRY_MANAGER.internal(Ecosystem.FORGE);
 	public static final String ID = "Lnet/minecraft/resources/ResourceLocation;";
 	public static final String REGISTRY = "Lnet/minecraftforge/registries/ForgeRegistry;";
 	public static final String DESC = "(" + ID + ")" + REGISTRY;

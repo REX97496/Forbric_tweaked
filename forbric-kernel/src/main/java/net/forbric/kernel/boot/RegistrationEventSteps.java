@@ -35,6 +35,8 @@ import org.objectweb.asm.tree.MethodNode;
 
 import net.forbric.api.CompatibilityFinding;
 import net.forbric.api.CompatibilityFindings;
+import net.forbric.api.Ecosystem;
+import net.forbric.api.ForeignType;
 import net.forbric.kernel.util.ForbricLog;
 
 /**
@@ -66,7 +68,7 @@ final class RegistrationEventSteps {
 	static final String SWITCH = "forbric.isolatedRegistrationEvents";
 	static final String EVENTS = "net.neoforged.neoforge.internal.RegistrationEvents";
 	static final Step CAPABILITIES = new Step("net/neoforged/neoforge/capabilities/CapabilityHooks", "init");
-	static final Step DATA_MAPS = new Step("net/neoforged/neoforge/registries/RegistryManager", "initDataMaps");
+	static final Step DATA_MAPS = new Step(ForeignType.REGISTRY_MANAGER.internal(Ecosystem.NEOFORGE), "initDataMaps");
 
 	private RegistrationEventSteps() {
 	}

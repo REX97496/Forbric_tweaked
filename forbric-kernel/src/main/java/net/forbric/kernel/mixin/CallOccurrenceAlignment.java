@@ -6,6 +6,9 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import net.forbric.api.Ecosystem;
+import net.forbric.api.ForeignType;
+import net.forbric.api.LegacyForeignType;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.tree.*;
@@ -364,7 +367,7 @@ final class CallOccurrenceAlignment {
             }
             // The platform event-bus API returns the submitted event after listeners have mutated it. The event
             // dispatch remains in place; this projection identifies only its original camera-angle operands.
-            if (origin instanceof MethodInsnNode call && call.owner.equals("net/neoforged/bus/api/IEventBus") && call.name.equals("post")
+            if (origin instanceof MethodInsnNode call && call.owner.equals(LegacyForeignType.I_EVENT_BUS.internal(Ecosystem.NEOFORGE)) && call.name.equals("post")
                     && call.desc.equals("(Lnet/neoforged/bus/api/Event;)Lnet/neoforged/bus/api/Event;")) {
                 Frame<SourceValue> frame = frames[method.instructions.indexOf(origin)];
                 return frame == null || frame.getStackSize() == 0 ? null : birth(frame.getStack(frame.getStackSize() - 1));

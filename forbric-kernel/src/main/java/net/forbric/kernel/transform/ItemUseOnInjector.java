@@ -4,6 +4,9 @@ package net.forbric.kernel.transform;
 import java.util.ArrayList;
 import java.util.List;
 
+import net.forbric.api.Ecosystem;
+import net.forbric.api.ForeignType;
+import net.forbric.api.LegacyForeignType;
 import net.forbric.kernel.util.ForbricLog;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassWriter;
@@ -68,7 +71,7 @@ public final class ItemUseOnInjector implements ClassTransformer {
 	static final String BRIDGE = "forbric$useOnItemFor";
 	static final String EVENT = "net/neoforged/neoforge/event/entity/player/UseItemOnBlockEvent";
 	static final String PHASE = EVENT + "$UsePhase";
-	static final String BUS = "net/neoforged/bus/api/IEventBus";
+	static final String BUS = LegacyForeignType.I_EVENT_BUS.internal(Ecosystem.NEOFORGE);
 
 	static boolean enabled() {
 		return !"off".equalsIgnoreCase(System.getProperty(PROPERTY, "on"));

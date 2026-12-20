@@ -25,11 +25,13 @@ class FabricSoundContractsTest {
   for(var pair:List.of(new Object[]{sound,"getStream"},new Object[]{mixin,"getStream"}))new org.objectweb.asm.tree.analysis.Analyzer<>(new org.objectweb.asm.tree.analysis.BasicVerifier()).analyze(((ClassNode)pair[0]).name,StagedFabricMixinFixture.method((ClassNode)pair[0],(String)pair[1]));
   assertEquals(0,FabricSoundMixinAdapter.adapt(mixin,n->n.equals(SOUND)?sound:engine));
  }
- @Test void missingGraftMissingApiUnknownBodyAndDisabledContractKeepNativeBytes()throws Exception{
-  ClassNode node=StagedFabricMixinFixture.game(SOUND,false);byte[] bytes=StagedFabricMixinFixture.bytes(node);assertSame(bytes,transformer.transform(SOUND.replace('/','.'),bytes,null));
+ @Test void missingMethodAndDisabledContractKeepNativeBytesAndFallbackNeedsNoGraftedInterface()throws Exception{
+  ClassNode node=StagedFabricMixinFixture.game(SOUND,false);byte[] bytes=StagedFabricMixinFixture.bytes(node),rewritten=transformer.transform(SOUND.replace('/','.'),bytes,null);
+  assertNotSame(bytes,rewritten);
+  ClassNode transformed=MixinFit.parse(rewritten);boolean callsHelper=false;for(var i:StagedFabricMixinFixture.method(transformed,"getStream").instructions)if(i instanceof MethodInsnNode c&&c.owner.equals(FabricSoundContractTransformer.HELPER)&&c.name.equals("stream"))callsHelper=true;assertTrue(callsHelper);
+  node.methods.removeIf(m->m.name.equals("getStream"));bytes=StagedFabricMixinFixture.bytes(node);assertSame(bytes,transformer.transform(SOUND.replace('/','.'),bytes,null));
   node=sound();bytes=StagedFabricMixinFixture.bytes(node);assertSame(bytes,new FabricSoundContractTransformer(n->false).transform(SOUND.replace('/','.'),bytes,null));
   System.setProperty(FabricSoundContractTransformer.PROPERTY,"off");assertSame(bytes,transformer.transform(SOUND.replace('/','.'),bytes,null));System.clearProperty(FabricSoundContractTransformer.PROPERTY);
-  StagedFabricMixinFixture.method(node,"getStream").instructions.insert(new InsnNode(Opcodes.NOP));bytes=StagedFabricMixinFixture.bytes(node);assertSame(bytes,transformer.transform(SOUND.replace('/','.'),bytes,null));
  }
  @Test void redirectCannotMoveWithoutTheDefaultDispatchOrWithChangedHandler()throws Exception{
   ClassNode nativeSound=sound(),engine=StagedFabricMixinFixture.game(ENGINE,false);assertEquals(0,FabricSoundMixinAdapter.adapt(mixin(),n->n.equals(SOUND)?nativeSound:engine));
@@ -38,7 +40,9 @@ class FabricSoundContractsTest {
  @Test void executeActualAdaptedDefaultAndRedirectPreservingNativeOverridePriority()throws Exception{
   Map<String,String> sources=new LinkedHashMap<>();
   sources.put("net/minecraft/resources/Identifier.java","package net.minecraft.resources; public class Identifier {}");
-  sources.put("net/minecraft/client/sounds/SoundBufferLibrary.java","package net.minecraft.client.sounds; public class SoundBufferLibrary {}");
+  sources.put("net/minecraft/client/sounds/AudioStream.java","package net.minecraft.client.sounds; public interface AudioStream {}");
+  sources.put("net/minecraft/client/sounds/SoundBufferLibrary.java","package net.minecraft.client.sounds; public class SoundBufferLibrary {public java.util.concurrent.CompletableFuture<AudioStream> getStream(net.minecraft.resources.Identifier p,boolean loop){return null;}}");
+  sources.put("net/forbric/kernel/runtime/KernelSounds.java",Files.readString(Path.of("src","runtime","java","net","forbric","kernel","runtime","KernelSounds.java")));
   sources.put("net/minecraft/client/resources/sounds/Sound.java","package net.minecraft.client.resources.sounds; public class Sound {public final net.minecraft.resources.Identifier path=new net.minecraft.resources.Identifier();public net.minecraft.resources.Identifier getPath(){return path;}}");
   sources.put(API+".java","package net.fabricmc.fabric.api.client.sound.v1; public interface FabricSoundInstance {java.util.concurrent.CompletableFuture<?> getAudioStream(net.minecraft.client.sounds.SoundBufferLibrary library,net.minecraft.resources.Identifier path,boolean loop);}");
   sources.put(SOUND+".java","package net.minecraft.client.resources.sounds; public interface SoundInstance extends net.fabricmc.fabric.api.client.sound.v1.FabricSoundInstance {default java.util.concurrent.CompletableFuture<?> getStream(net.minecraft.client.sounds.SoundBufferLibrary library,Sound sound,boolean loop){return null;}}");

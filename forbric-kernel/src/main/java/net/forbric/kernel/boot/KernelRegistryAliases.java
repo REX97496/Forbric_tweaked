@@ -22,6 +22,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import net.forbric.api.Ecosystem;
+import net.forbric.api.ForeignType;
 import net.forbric.kernel.util.ForbricLog;
 
 /**
@@ -168,7 +170,7 @@ public final class KernelRegistryAliases {
 
 	/** {@code off} lets fabric-registry-sync warn about NeoForge's alias-first order as it does about any other. */
 	static final String DEFERRED_REGISTER_ORDER = "forbric.aliasPresenceParity.deferredRegister";
-	private static final String NEO_DEFERRED_REGISTER = "net.neoforged.neoforge.registries.DeferredRegister";
+	private static final String NEO_DEFERRED_REGISTER = ForeignType.DEFERRED_REGISTER.binary(Ecosystem.NEOFORGE);
 
 	/**
 	 * Whether fabric-registry-sync's {@code addAlias} should consider its alias target present.

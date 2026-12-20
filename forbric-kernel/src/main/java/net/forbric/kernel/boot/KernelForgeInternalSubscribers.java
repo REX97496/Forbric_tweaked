@@ -27,6 +27,8 @@ import java.util.WeakHashMap;
 import java.util.zip.ZipFile;
 
 import net.forbric.api.Ecosystem;
+import net.forbric.api.ForeignType;
+import net.forbric.api.LegacyForeignType;
 import net.forbric.api.Side;
 import net.forbric.kernel.util.ForbricLog;
 import net.forbric.kernel.util.Reflect;
@@ -162,7 +164,7 @@ public final class KernelForgeInternalSubscribers {
         }
 
         private void resolveLegacy() throws Exception {
-            Class<?> busType = Class.forName("net.minecraftforge.eventbus.api.IEventBus", false, loader);
+            Class<?> busType = Class.forName(LegacyForeignType.I_EVENT_BUS.binary(Ecosystem.FORGE), false, loader);
             Class<?> forge = Class.forName("net.minecraftforge.common.MinecraftForge", false, loader);
             legacyGameBus = forge.getField("EVENT_BUS").get(null);
             legacyRegister = busType.getMethod("register", Object.class);

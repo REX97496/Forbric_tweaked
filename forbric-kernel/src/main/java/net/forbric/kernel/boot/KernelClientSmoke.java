@@ -19,6 +19,9 @@ package net.forbric.kernel.boot;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 
+import net.forbric.api.Ecosystem;
+import net.forbric.api.ForeignType;
+import net.forbric.api.LegacyForeignType;
 import net.forbric.kernel.util.ForbricLog;
 
 /**
@@ -315,7 +318,7 @@ public final class KernelClientSmoke {
 		}
 		// Reflection erases the Consumer's event type, which Forge's 1-arg addListener cannot read back.
 		// The 4-arg form names the event class explicitly.
-		Object normal = Class.forName("net.minecraftforge.eventbus.api.EventPriority", true, cl)
+		Object normal = Class.forName(LegacyForeignType.EVENT_PRIORITY.binary(Ecosystem.FORGE), true, cl)
 				.getField("NORMAL").get(null);
 		// The bus's public interface, not its class: the implementation is not public.
 		for (Class<?> type = bus.getClass(); type != null; type = type.getSuperclass()) {
