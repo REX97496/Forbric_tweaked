@@ -62,8 +62,16 @@ public final class CreativePagerBridgeInjector implements ClassTransformer {
 	public static final String PROPERTY = "forbric.creativePagerBridge";
 	static final String SCREEN_BINARY = "net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen";
 	static final String SCREEN = "net/minecraft/client/gui/screens/inventory/CreativeModeInventoryScreen";
-	/** The Fabric interface; also what decides whether fabric-creative-tab-api-v1 is installed at all. */
+	/** The modern Fabric interface (fabric-creative-tab-api-v1, 1.20.6+/26.x). */
 	public static final String API = "net/fabricmc/fabric/api/client/creativetab/v1/FabricCreativeModeInventoryScreen";
+	/**
+	 * The 1.21.1 Fabric interface (fabric-item-group-api-v1, 0.116.17): the same pager contract under older names
+	 * ({@code getItemGroupsOnPage}, {@code getSelectedItemGroup}, {@code setSelectedItemGroup}), whose mixin otherwise
+	 * stays applied on the merged base and hides every tab outside its own page.
+	 */
+	public static final String LEGACY_API = "net/fabricmc/fabric/api/client/itemgroup/v1/FabricCreativeInventoryScreen";
+	/** Every known Fabric creative-screen interface; whichever is installed on this MC line is bridged and pinned. */
+	public static final List<String> API_INTERFACES = List.of(API, LEGACY_API);
 	static final String PAGER = "net/forbric/kernel/runtime/KernelCreativePager";
 	static final String PAGER_SCREEN = "net/forbric/kernel/runtime/KernelCreativePagerScreen";
 	static final String PAGE = "Lnet/neoforged/neoforge/client/gui/CreativeTabsScreenPage;";
@@ -89,7 +97,11 @@ public final class CreativePagerBridgeInjector implements ClassTransformer {
 			{"switchToPage", "(I)Z", "switchToPage"},
 			{"hasAdditionalPages", "()Z", "hasAdditionalPages"},
 			{"getSelectedTab", "()" + TAB, null},
-			{"setSelectedTab", "(" + TAB + ")Z", "setSelectedTab"}};
+			{"setSelectedTab", "(" + TAB + ")Z", "setSelectedTab"},
+			// The 1.21.1 fabric-item-group-api-v1 interface spells three members differently.
+			{"getItemGroupsOnPage", "(I)" + LIST, "tabsOnPage"},
+			{"getSelectedItemGroup", "()" + TAB, null},
+			{"setSelectedItemGroup", "(" + TAB + ")Z", "setSelectedTab"}};
 
 	/**
 	 * Every member this bridge can give the screen, as {@code name + descriptor}: the interface rows and Fabric's private
@@ -125,7 +137,7 @@ public final class CreativePagerBridgeInjector implements ClassTransformer {
 		if (!pinInForce.getAsBoolean()) {
 			return AnchorSet.scanned("Fabric's CreativeModeInventoryScreenMixin is not pinned on this boot and implements the interface itself");
 		}
-		if (gameClass.apply(API) == null) return AnchorSet.scanned("fabric-creative-tab-api-v1 is not installed, so there is no interface to back");
+		if (API_INTERFACES.stream().allMatch(name -> gameClass.apply(name) == null)) return AnchorSet.scanned("Fabric's creative-screen interface is not installed, so there is nothing to back");
 		return AnchorSet.of(new AnchorSet.Anchor(SCREEN_BINARY, AnchorSet.Severity.REQUIRED,
 				"every FabricCreativeModeInventoryScreen call throws AssertionError — owo-lib crashes the client when the "
 						+ "creative inventory opens"));
@@ -135,28 +147,29 @@ public final class CreativePagerBridgeInjector implements ClassTransformer {
 		if (bytes == null || bytes.length == 0 || !SCREEN_BINARY.equals(className) || !enabled() || !pinInForce.getAsBoolean()) {
 			return bytes;
 		}
-		byte[] api = gameClass.apply(API);
-		if (api == null) return bytes;
-		Set<String> needed;
+		List<String> installed = new ArrayList<>();
+		for (String name : API_INTERFACES) if (gameClass.apply(name) != null) installed.add(name);
+		if (installed.isEmpty()) return bytes;
+		Set<String> needed = new LinkedHashSet<>();
 		try {
-			needed = MixinFit.implementerSupplies(MixinFit.parse(api));
+			for (String name : installed) needed.addAll(MixinFit.implementerSupplies(MixinFit.parse(gameClass.apply(name))));
 		} catch (RuntimeException unreadable) { // the chain does not catch: a throw here would fail the screen's load
-			ForbricLog.warn("[Forbric/CreativePager] FabricCreativeModeInventoryScreen is unreadable (%s) — the creative screen "
+			ForbricLog.warn("[Forbric/CreativePager] Fabric's creative-screen interface is unreadable (%s) — the creative screen "
 					+ "is left as merged", unreadable);
 			return bytes;
 		}
 		ClassNode node = new ClassNode();
 		new ClassReader(bytes).accept(node, 0);
-		Repair done = repair(node, needed);
+		Repair done = repair(node, needed, installed);
 		if (done == null) return bytes;
 		ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
 		node.accept(writer);
-		ForbricLog.info("[Forbric/CreativePager] CreativeModeInventoryScreen answers FabricCreativeModeInventoryScreen from "
-				+ "NeoForge's pager — the interface fabric-api injects had no implementation behind it, and every call threw "
-				+ "AssertionError");
+		String apiNames = String.join(", ", installed).replace('/', '.');
+		ForbricLog.info("[Forbric/CreativePager] CreativeModeInventoryScreen answers %s from NeoForge's pager — the interface "
+				+ "fabric-api injects had no implementation behind it, and every call threw AssertionError", apiNames);
 		if (!done.uncovered().isEmpty()) {
-			ForbricLog.warn("[Forbric/CreativePager] FabricCreativeModeInventoryScreen also leaves %s to its implementer, and "
-					+ "the bridge has no body for it — a call to it still throws AssertionError", done.uncovered());
+			ForbricLog.warn("[Forbric/CreativePager] %s also leaves %s to its implementer, and the bridge has no body for it "
+					+ "— a call to it still throws AssertionError", apiNames, done.uncovered());
 		}
 		if (!done.turnsAnnounced()) {
 			ForbricLog.warn("[Forbric/CreativePager] NeoForge's page buttons on CreativeModeInventoryScreen are not the two the "
@@ -181,6 +194,11 @@ public final class CreativePagerBridgeInjector implements ClassTransformer {
 	 * @param needed the interface's {@link MixinFit#implementerSupplies}, as {@code name + descriptor}
 	 */
 	static Repair repair(ClassNode screen, Set<String> needed) {
+		return repair(screen, needed, List.of(API));
+	}
+
+	/** Backs every installed Fabric creative-screen interface in {@code interfaces} on {@code screen}. */
+	static Repair repair(ClassNode screen, Set<String> needed, List<String> interfaces) {
 		if (!SCREEN.equals(screen.name)) return null;
 		if (!field(screen, "pages", LIST, false) || !field(screen, "currentPage", PAGE, false)
 				|| !field(screen, "selectedTab", TAB, true)) return null;
@@ -195,7 +213,7 @@ public final class CreativePagerBridgeInjector implements ClassTransformer {
 			backed.add(api);
 		}
 
-		if (!screen.interfaces.contains(API)) screen.interfaces.add(API);
+		for (String api : interfaces) if (!screen.interfaces.contains(api)) screen.interfaces.add(api);
 		screen.interfaces.add(PAGER_SCREEN);
 
 		for (String[] api : backed) {

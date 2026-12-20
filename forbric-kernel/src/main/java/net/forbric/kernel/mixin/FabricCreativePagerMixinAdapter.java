@@ -34,7 +34,7 @@ public final class FabricCreativePagerMixinAdapter {
 	private FabricCreativePagerMixinAdapter(){ }
 	public static boolean enabled(){return CreativePagerBridgeInjector.enabled()&&!"off".equalsIgnoreCase(System.getProperty(PROPERTY,"on"));}
     static boolean matches(ClassNode mixin) {
-        if(!MixinCallbackShape.targets(mixin,TARGET)||!mixin.interfaces.contains(CreativePagerBridgeInjector.API))return false;
+        if(!MixinCallbackShape.targets(mixin,TARGET)||CreativePagerBridgeInjector.API_INTERFACES.stream().noneMatch(mixin.interfaces::contains))return false;
         List<MethodNode> getters=mixin.methods.stream().filter(m->m.name.equals("getCurrentPage")&&m.desc.equals("()I")).toList();
         List<MethodNode> setters=mixin.methods.stream().filter(m->m.name.equals("switchToPage")&&m.desc.equals("(I)Z")).toList();
         if(getters.size()!=1||setters.size()!=1)return false;
@@ -52,8 +52,10 @@ public final class FabricCreativePagerMixinAdapter {
 	public static int adapt(ClassNode mixin,Function<String,ClassNode> classes){
 		if(!enabled()||!matches(mixin))return 0;
 		Set<String> answered=new LinkedHashSet<>(CreativePagerBridgeInjector.suppliedMembers());
-		ClassNode api=lookup(classes,CreativePagerBridgeInjector.API);
-		if(api!=null)for(MethodNode m:api.methods)if((m.access&(Opcodes.ACC_STATIC|Opcodes.ACC_PRIVATE))==0&&!m.name.startsWith("<"))answered.add(m.name+m.desc);
+		for(String apiName:CreativePagerBridgeInjector.API_INTERFACES){
+			ClassNode api=lookup(classes,apiName);
+			if(api!=null)for(MethodNode m:api.methods)if((m.access&(Opcodes.ACC_STATIC|Opcodes.ACC_PRIVATE))==0&&!m.name.startsWith("<"))answered.add(m.name+m.desc);
+		}
 		// A call to one of these from a kept member still lands somewhere once the guest's body is gone.
 		Set<String> resolvable=new HashSet<>(answered);
 		ClassNode screen=lookup(classes,TARGET);

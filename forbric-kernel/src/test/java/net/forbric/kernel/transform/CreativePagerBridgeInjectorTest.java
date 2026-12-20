@@ -17,6 +17,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.ResourceLock;
 import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
@@ -175,6 +176,49 @@ class CreativePagerBridgeInjectorTest {
 	 * What the bridge backs is read off the installed interface, not assumed: a method a newer fabric-api leaves to its
 	 * implementer is named rather than reported as backed, and one it implements itself is left to it.
 	 */
+	/** 1.21.1 fabric-item-group-api-v1: the legacy interface is backed under its own three method spellings. */
+	@Test void theLegacyFabricCreativeScreenInterfaceIsBackedUnderItsOwnNames() throws Exception {
+		ClassNode legacy = legacyContract();
+		ClassWriter legacyWriter = new ClassWriter(0);
+		legacy.accept(legacyWriter);
+		byte[] legacyBytes = legacyWriter.toByteArray();
+		Function<String, byte[]> resources = name -> CreativePagerBridgeInjector.LEGACY_API.equals(name) ? legacyBytes : null;
+		CreativePagerBridgeInjector bridge = new CreativePagerBridgeInjector(resources, () -> true);
+		assertFalse(scanned(bridge.anchors()), "only the legacy interface is installed");
+
+		ClassNode bare = node(tweakedScreen());
+		bare.interfaces.remove(CreativePagerBridgeInjector.API);
+		ClassWriter bareWriter = new ClassWriter(0);
+		bare.accept(bareWriter);
+		byte[] before = bareWriter.toByteArray();
+		byte[] out = bridge.transform(CreativePagerBridgeInjector.SCREEN_BINARY, before, null);
+		assertNotSame(before, out);
+		ClassNode after = node(out);
+		assertTrue(after.interfaces.contains(CreativePagerBridgeInjector.LEGACY_API));
+		assertFalse(after.interfaces.contains(CreativePagerBridgeInjector.API), "only installed interfaces are added");
+		assertEquals(List.of(), MixinFit.unsupplied(legacy, after));
+		assertNotNull(method(after, "getItemGroupsOnPage", "(I)Ljava/util/List;"));
+		assertNotNull(method(after, "getSelectedItemGroup", "()Lnet/minecraft/world/item/CreativeModeTab;"));
+		assertNotNull(method(after, "setSelectedItemGroup", "(Lnet/minecraft/world/item/CreativeModeTab;)Z"));
+		for (MethodNode method : after.methods) new Analyzer<>(new BasicVerifier()).analyze(SCREEN, method);
+	}
+
+	private static ClassNode legacyContract() {
+		ClassNode api = new ClassNode();
+		api.version = Opcodes.V21;
+		api.access = Opcodes.ACC_PUBLIC | Opcodes.ACC_INTERFACE | Opcodes.ACC_ABSTRACT;
+		api.name = CreativePagerBridgeInjector.LEGACY_API;
+		api.superName = "java/lang/Object";
+		for (String[] row : new String[][] {
+				{"switchToPage", "(I)Z"}, {"getCurrentPage", "()I"}, {"getPageCount", "()I"},
+				{"getItemGroupsOnPage", "(I)Ljava/util/List;"}, {"getPage", "(" + CreativePagerBridgeInjector.TAB + ")I"},
+				{"hasAdditionalPages", "()Z"}, {"getSelectedItemGroup", "()" + CreativePagerBridgeInjector.TAB},
+				{"setSelectedItemGroup", "(" + CreativePagerBridgeInjector.TAB + ")Z"}}) {
+			api.methods.add(new MethodNode(Opcodes.ACC_PUBLIC | Opcodes.ACC_ABSTRACT, row[0], row[1], null, null));
+		}
+		return api;
+	}
+
 	@Test void theBackedMethodsFollowTheInstalledInterface() throws Exception {
 		Set<String> needed = new LinkedHashSet<>(MixinFit.implementerSupplies(contract()));
 		assertEquals(8, needed.size(), needed.toString());

@@ -52,6 +52,18 @@ class CreativeSecondPagerRemovalTest {
 		new ClassReader(writer.toByteArray()).accept(new ClassNode(), 0);
 	}
 
+	/** 1.21.1 fabric-item-group-api-v1 declares the older interface name; its pager still has to be recognised and removed. */
+	@Test void theLegacyFabricCreativeScreenContractIsRecognisedToo() throws Exception {
+		ClassNode mixin = pagedMixin(false);
+		mixin.interfaces.add(CreativePagerBridgeInjector.LEGACY_API);
+		assertTrue(FabricCreativePagerMixinAdapter.matches(mixin));
+		assertEquals(1, FabricCreativePagerMixinAdapter.adapt(mixin, name -> null));
+		assertTrue(mixin.interfaces.contains(CreativePagerBridgeInjector.LEGACY_API), mixin.interfaces.toString());
+		assertTrue(mixin.methods.stream().noneMatch(m -> m.name.equals("getCurrentPage") || m.name.equals("switchToPage")));
+		assertNotNull(StagedFabricMixinFixture.method(mixin, "onNextKey"));
+		assertEquals(0, FabricCreativePagerMixinAdapter.adapt(mixin, name -> null));
+	}
+
 	/** RED: the mod's own interface method reads the page; nothing answers it once the pager is gone, so nothing is removed. */
 	@Test void aDuckMethodOnThePageStateLeavesTheMixinAlone() throws Exception {
 		ClassNode mixin = pagedMixin(true);

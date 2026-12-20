@@ -1005,12 +1005,12 @@ public final class KernelBoot {
 				catch (java.io.IOException unavailable) { return null; }
 			};
 			java.util.function.BooleanSupplier pinned = () -> net.forbric.kernel.mixin.FabricCreativePagerMixinAdapter.enabled()
-					|| net.forbric.kernel.mixin.MergedBaseMixinCompat.contractSuppressed(
-							"net/minecraft/client/gui/screens/inventory/CreativeModeInventoryScreen",
-							net.forbric.kernel.transform.CreativePagerBridgeInjector.API);
+					|| net.forbric.kernel.transform.CreativePagerBridgeInjector.API_INTERFACES.stream().anyMatch(api ->
+							net.forbric.kernel.mixin.MergedBaseMixinCompat.contractSuppressed(
+									"net/minecraft/client/gui/screens/inventory/CreativeModeInventoryScreen", api));
 			if (net.forbric.kernel.transform.CreativePagerBridgeInjector.enabled()) {
 				chain.register(TransformPhase.COREMOD, new net.forbric.kernel.transform.CreativePagerBridgeInjector(gameClass, pinned));
-			} else if (pinned.getAsBoolean() && gameClass.apply(net.forbric.kernel.transform.CreativePagerBridgeInjector.API) != null) {
+			} else if (pinned.getAsBoolean() && net.forbric.kernel.transform.CreativePagerBridgeInjector.API_INTERFACES.stream().anyMatch(name -> gameClass.apply(name) != null)) {
 				ForbricLog.warn("[Forbric/CreativePager] -D%s=off — FabricCreativeModeInventoryScreen has nothing behind it on "
 						+ "the creative screen: a guest mixin relying on it (owo-lib's per-page tab memory) is left out unless "
 						+ "-Dforbric.pinnedContracts=off keeps it, and any call through it throws AssertionError",

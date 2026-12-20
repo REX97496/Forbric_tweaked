@@ -164,7 +164,10 @@ public final class KernelClientSmoke {
 	}
 
 	private static void tick(Object minecraft) {
-		if (!connectionProbesArmed) armConnectionProbes(minecraft);
+		if (!connectionProbesTried) {
+			connectionProbesTried = true;
+			armConnectionProbes(minecraft);
+		}
 		Object level = fieldValue(minecraft, "level");
 		Object player = fieldValue(minecraft, "player");
 
@@ -234,7 +237,11 @@ public final class KernelClientSmoke {
 		if (!disconnectRequested && worldTicks >= Integer.getInteger(DISCONNECT_TICKS, 120)) {
 			disconnectRequested = true;
 			ForbricLog.info("[Forbric/ClientSmoke] requesting clean disconnect after %d world tick(s)", worldTicks);
-			invokeNoArg(minecraft, "disconnectWithSavingScreen");
+			if (!invokeNoArg(minecraft, "disconnectWithSavingScreen")
+					&& !invokeNoArg(minecraft, "disconnect")) {
+				ForbricLog.warn("[Forbric/ClientSmoke] no no-arg Minecraft.disconnectWithSavingScreen or disconnect "
+						+ "to invoke — the run will not end on its own");
+			}
 		}
 	}
 
@@ -254,6 +261,7 @@ public final class KernelClientSmoke {
 			{"ModelsBaked", "net.minecraftforge.client.event.ModelEvent$BakingCompleted"}};
 	private static final java.util.Map<String, Integer> forgeHeard = new java.util.concurrent.ConcurrentHashMap<>();
 	private static boolean connectionProbesArmed;
+	private static boolean connectionProbesTried;
 
 	/**
 	 * Listens the way a MinecraftForge mod does for the client joining and leaving, and registers one client command
@@ -298,19 +306,31 @@ public final class KernelClientSmoke {
 
 	@SuppressWarnings({"unchecked", "rawtypes"})
 	private static void forgeListen(ClassLoader cl, String event, java.util.function.Consumer<Object> listener) throws Exception {
-		Object bus = Class.forName(event, true, cl).getField("BUS").get(null);
+		Class<?> eventCls = Class.forName(event, true, cl);
+		Object bus;
+		try {
+			bus = eventCls.getField("BUS").get(null);
+		} catch (NoSuchFieldException noEventBusField) {
+			bus = Class.forName("net.minecraftforge.common.MinecraftForge", true, cl).getField("EVENT_BUS").get(null);
+		}
+		// Reflection erases the Consumer's event type, which Forge's 1-arg addListener cannot read back.
+		// The 4-arg form names the event class explicitly.
+		Object normal = Class.forName("net.minecraftforge.eventbus.api.EventPriority", true, cl)
+				.getField("NORMAL").get(null);
 		// The bus's public interface, not its class: the implementation is not public.
 		for (Class<?> type = bus.getClass(); type != null; type = type.getSuperclass()) {
 			for (Class<?> api : type.getInterfaces()) {
 				try {
-					api.getMethod("addListener", java.util.function.Consumer.class).invoke(bus, (java.util.function.Consumer) listener);
+					api.getMethod("addListener", normal.getClass(), boolean.class, Class.class,
+							java.util.function.Consumer.class).invoke(bus, normal, false, eventCls,
+									(java.util.function.Consumer) listener);
 					return;
 				} catch (NoSuchMethodException elsewhere) {
 					continue;
 				}
 			}
 		}
-		throw new NoSuchMethodException(event + ".BUS.addListener(Consumer)");
+		throw new NoSuchMethodException(event + ".BUS.addListener(EventPriority,boolean,Class,Consumer)");
 	}
 
 	private static Object invoke(Object target, String method) {
@@ -350,7 +370,7 @@ public final class KernelClientSmoke {
 			Object screen = Class.forName("net.minecraft.client.gui.screens.options.controls.KeyBindsScreen", true, cl)
 					.getConstructor(screenType, optionsType).newInstance(null, fieldValue(minecraft, "options"));
 			setScreen(minecraft, screen);
-			Object shown = fieldValue(fieldValue(minecraft, "gui"), "screen");
+			Object shown = currentScreen(minecraft);
 			ForbricLog.info("[Forbric/ClientSmoke] opened vanilla's KeyBindsScreen; the game shows %s",
 					shown == null ? "no screen" : shown.getClass().getName());
 			setScreen(minecraft, null);
@@ -1958,15 +1978,28 @@ public final class KernelClientSmoke {
 	}
 
 	private static Object currentScreen(Object minecraft) throws Exception {
+		Object direct = fieldValue(minecraft, "screen");
+		if (direct != null) return direct;
 		Object gui = fieldValue(minecraft, "gui");
-		return gui == null ? null : gui.getClass().getMethod("screen").invoke(gui);
+		if (gui == null) return null;
+		try {
+			return gui.getClass().getMethod("screen").invoke(gui);
+		} catch (NoSuchMethodException movedOffGui) {
+			return null;
+		}
 	}
 
-	/** {@code Minecraft.gui.setScreen} — 26.2 moved it off Minecraft itself. */
+	/** 1.21.1: {@code Minecraft.setScreen}; 26.2 moved it to {@code Minecraft.gui.setScreen}. */
 	private static void setScreen(Object minecraft, Object screen) throws Exception {
-		Object gui = fieldValue(minecraft, "gui");
 		Class<?> screenCls = Class.forName("net.minecraft.client.gui.screens.Screen", false,
 				minecraft.getClass().getClassLoader());
+		try {
+			minecraft.getClass().getMethod("setScreen", screenCls).invoke(minecraft, screen);
+			return;
+		} catch (NoSuchMethodException movedOffMinecraft) {
+		}
+		Object gui = fieldValue(minecraft, "gui");
+		if (gui == null) throw new IllegalStateException("Minecraft has neither setScreen nor a gui");
 		gui.getClass().getMethod("setScreen", screenCls).invoke(gui, screen);
 	}
 
@@ -2280,6 +2313,8 @@ public final class KernelClientSmoke {
 		carryPigAt = null;
 		carryVerdict.clear();
 		heldShift = false;
+		connectionProbesTried = false;
+		connectionProbesArmed = false;
 	}
 
 	private static Object fieldValue(Object owner, String name) {
@@ -2420,6 +2455,8 @@ public final class KernelClientSmoke {
 	private static void openCreativeScreen(Object minecraft, Object player, ClassLoader cl) throws Exception {
 		boolean infinite = (boolean) accessible(player.getClass(), "hasInfiniteMaterials").invoke(player);
 		Object connection = accessible(minecraft.getClass(), "getConnection").invoke(minecraft);
+		if (connection == null) connection = fieldValue(player, "connection");
+		if (connection == null) throw new IllegalStateException("no client connection while in a world");
 		Object features = accessible(connection.getClass(), "enabledFeatures").invoke(connection);
 		Object options = fieldValue(minecraft, "options");
 		Object opTab = accessible(options.getClass(), "operatorItemsTab").invoke(options);
@@ -2500,12 +2537,23 @@ public final class KernelClientSmoke {
 		if (box == null) return "<no search box>";
 		setField(screen, "ignoreTextInput", false);
 		box.getClass().getMethod("setValue", String.class).invoke(box, "");
-		Class<?> charEvent = Class.forName("net.minecraft.client.input.CharacterEvent", true, cl);
-		Method charTyped = accessible(screen.getClass(), "charTyped", charEvent);
+		Class<?> charEvent = null;
+		try {
+			charEvent = Class.forName("net.minecraft.client.input.CharacterEvent", true, cl);
+		} catch (ClassNotFoundException legacyCharTyped) {
+		}
+		Method charTyped = charEvent != null
+				? accessible(screen.getClass(), "charTyped", charEvent)
+				: accessible(screen.getClass(), "charTyped", char.class, int.class);
 		boolean typed = true;
 		for (int i = 0; i < query.length(); ) {
 			int cp = query.codePointAt(i);
-			typed &= (boolean) charTyped.invoke(screen, charEvent.getConstructor(int.class).newInstance(cp));
+			if (charEvent != null) {
+				typed &= (boolean) charTyped.invoke(screen,
+						charEvent.getConstructor(int.class).newInstance(cp));
+			} else {
+				typed &= (boolean) charTyped.invoke(screen, (char) cp, 0);
+			}
 			i += Character.charCount(cp);
 		}
 		Object value = box.getClass().getMethod("getValue").invoke(box);
@@ -2603,7 +2651,7 @@ public final class KernelClientSmoke {
 		}
 	}
 
-	private static void invokeNoArg(Object owner, String name) {
+	private static boolean invokeNoArg(Object owner, String name) {
 		for (Class<?> c = owner.getClass(); c != null; c = c.getSuperclass()) {
 			for (Method method : c.getDeclaredMethods()) {
 				if (!method.getName().equals(name) || method.getParameterCount() != 0) continue;
@@ -2613,10 +2661,9 @@ public final class KernelClientSmoke {
 				} catch (ReflectiveOperationException | RuntimeException e) {
 					ForbricLog.warn("[Forbric/ClientSmoke] could not invoke Minecraft." + name, e);
 				}
-				return;
+				return true;
 			}
 		}
-		ForbricLog.warn("[Forbric/ClientSmoke] no no-arg Minecraft.%s to invoke — the run will not end on its own",
-				name);
+		return false;
 	}
 }
