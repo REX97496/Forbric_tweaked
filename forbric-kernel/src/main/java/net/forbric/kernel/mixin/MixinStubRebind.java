@@ -362,7 +362,7 @@ public final class MixinStubRebind {
 			// NeoForge never moved these bodies into an overload: SimpleContainer.setItem still contains the body and
 			// its setChanged call, so a Fabric @Redirect attached there runs on every vanilla-shaped call. Trust the
 			// class in hand as well as the row: only a method that really is the delegating stub it names counts.
-			Delegation stub = delegation(target, method);
+			Delegation stub = delegation(target, method, true);
 			if (stub == null || !stub.delegate().desc.equals(row.getKey().substring(head.length()))) return false;
 			return row.getValue().ranOnCode(ecosystem);
 		}
@@ -972,6 +972,19 @@ public final class MixinStubRebind {
 	 * never stood for — NeoForge's registry snapshot calls {@code MappedRegistry.register(int, …)} directly, where
 	 * fabric-registry-sync's add-entry callback on {@code register(ResourceKey, …)} has no business firing.
 	 */
+	private static final String MIXIN_MERGED = "Lorg/spongepowered/asm/mixin/transformer/meta/MixinMerged;";
+
+	/** Whether {@code call} names a handler Mixin has merged into {@code owner}, not an ordinary method of the stub. */
+	private static boolean isMergedHandler(ClassNode owner, MethodInsnNode call) {
+		if (owner == null || owner.methods == null) return false;
+		for (MethodNode method : owner.methods) {
+			if (!method.name.equals(call.name) || !method.desc.equals(call.desc)) continue;
+			if (method.visibleAnnotations != null) for (AnnotationNode a : method.visibleAnnotations) if (MIXIN_MERGED.equals(a.desc)) return true;
+			if (method.invisibleAnnotations != null) for (AnnotationNode a : method.invisibleAnnotations) if (MIXIN_MERGED.equals(a.desc)) return true;
+		}
+		return false;
+	}
+
 	record Delegation(MethodNode delegate, int[] positions, boolean computed) {
 	}
 
@@ -982,6 +995,11 @@ public final class MixinStubRebind {
 	 * forwarding.
 	 */
 	static Delegation delegation(ClassNode owner, MethodNode stub) {
+		return delegation(owner, stub, false);
+	}
+
+	/** As {@link #delegation(ClassNode, MethodNode)}, optionally stepping over handlers Mixin already merged into the stub. */
+	static Delegation delegation(ClassNode owner, MethodNode stub, boolean ignoreMixinHandlers) {
 		if (stub.instructions == null || stub.instructions.size() == 0) return null;
 		if ((stub.access & (Opcodes.ACC_BRIDGE | Opcodes.ACC_SYNTHETIC)) != 0) return null;   // a compiler's bridge, not a carrier's stub
 		boolean isStatic = (stub.access & Opcodes.ACC_STATIC) != 0;
@@ -1031,6 +1049,14 @@ public final class MixinStubRebind {
 				stack.set(stack.size() - 1, -1);
 			} else if (insn instanceof MethodInsnNode m) {
 				Type[] args = Type.getArgumentTypes(m.desc);
+				if (ignoreMixinHandlers && isMergedHandler(owner, m)) {
+					// Mixin has already woven this handler call into the stub; step over the call so the forwarding call behind it is still read.
+					int consumed = args.length + (op == Opcodes.INVOKESTATIC ? 0 : 1);
+					if (stack.size() < consumed) return null;
+					for (int k = 0; k < consumed; k++) stack.removeLast();
+					if (Type.getReturnType(m.desc).getSort() != Type.VOID) stack.add(-1);
+					continue;
+				}
 				if (m.name.equals("<init>") && op == Opcodes.INVOKESPECIAL) {
 					if (stack.size() < args.length + 1) return null;
 					for (int k = 0; k <= args.length; k++) stack.removeLast();   // the args and the dup'd instance

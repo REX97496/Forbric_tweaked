@@ -212,8 +212,13 @@ class FinalMixinApplicationsTest {
  }
  /** The final FuelValues: vanillaBurnTimes' three-argument stub calls the merged handler; with {@code alsoBody}, so does the body. */
  private ClassNode fuel(boolean alsoBody){ClassNode n=target(false,true,"handler$000$probe","()V");n.name=FUEL.replace('.','/');
-  for(String desc:alsoBody?List.of(BURN_STUB,BURN_BODY):List.of(BURN_STUB)){MethodNode m=new MethodNode(Opcodes.ACC_PUBLIC|Opcodes.ACC_STATIC,"vanillaBurnTimes",desc,null,null);
-   m.instructions.add(new MethodInsnNode(Opcodes.INVOKESTATIC,n.name,"handler$000$probe","()V",false));m.instructions.add(new InsnNode(Opcodes.ACONST_NULL));m.instructions.add(new InsnNode(Opcodes.ARETURN));n.methods.add(m);}
+  MethodNode body=new MethodNode(Opcodes.ACC_PUBLIC|Opcodes.ACC_STATIC,"vanillaBurnTimes",BURN_BODY,null,null);
+  if(alsoBody)body.instructions.add(new MethodInsnNode(Opcodes.INVOKESTATIC,n.name,"handler$000$probe","()V",false));
+  body.instructions.add(new InsnNode(Opcodes.ACONST_NULL));body.instructions.add(new InsnNode(Opcodes.ARETURN));n.methods.add(body);
+  MethodNode stub=new MethodNode(Opcodes.ACC_PUBLIC|Opcodes.ACC_STATIC,"vanillaBurnTimes",BURN_STUB,null,null);
+  stub.instructions.add(new MethodInsnNode(Opcodes.INVOKESTATIC,n.name,"handler$000$probe","()V",false));
+  stub.instructions.add(new InsnNode(Opcodes.ACONST_NULL));stub.instructions.add(new VarInsnNode(Opcodes.ILOAD,2));
+  stub.instructions.add(new MethodInsnNode(Opcodes.INVOKESTATIC,n.name,"vanillaBurnTimes",BURN_BODY,false));stub.instructions.add(new InsnNode(Opcodes.ARETURN));n.methods.add(stub);
   return n;}
  private void observeFuel(ClassNode n){ClassWriter w=new ClassWriter(0);n.accept(w);FinalMixinApplications.observe(FUEL,w.toByteArray(),(mixin,name,desc)->List.of(new FinalMixinApplications.Renamed("handler$000$probe",desc)));}
  private boolean stubSuspected(){return CompatibilityFindings.all().stream().anyMatch(f->f.id().startsWith("mixin-injector:")&&f.confidence()==CompatibilityFinding.Confidence.SUSPECTED);}
