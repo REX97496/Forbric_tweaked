@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -11,9 +12,14 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.MethodNode;
 
 import net.fabricmc.api.EnvType;
 import net.forbric.api.Ecosystem;
+import net.forbric.kernel.mixin.FabricSoundMixinAdapter;
+import net.forbric.kernel.mixin.MixinFit;
 import net.forbric.kernel.transform.FabricSoundContractTransformer;
 
 /**
@@ -62,6 +68,77 @@ class FabricSoundMixinAdapterWeaveTest {
 	@Test void theControlFlipsEveryAssertion() {
 		assertTrue(adaptedHolds(adapted) && !adaptedHolds(off), "adapted predicate does not separate the runs");
 		assertTrue(offHolds(off) && !offHolds(adapted), "control predicate does not separate the runs");
+	}
+
+	/**
+	 * Fabric's released jar hands Mixin a Yarn-named redirect target ({@code SoundLoader.loadStreamed}) under a refmap,
+	 * so the annotation string reaching the adapter is not the official {@code SoundBufferLibrary.getStream} one.
+	 * The adapter must still rebuild the handler onto the instance call and rewrite the target.
+	 */
+	@Test void theYarnNamedLibraryRedirectIsAlsoRebuiltOntoTheInstanceCall() throws Exception {
+		Path classes = work.resolve(MOD + "-classes");
+		ClassNode mixin = node(classes, "net/fabricmc/fabric/mixin/client/sound/SoundEngineMixin");
+		MethodNode handler = mixin.methods.stream().filter(m -> m.name.equals("getStream")).findFirst().orElseThrow();
+		String official = "Lnet/minecraft/client/sounds/SoundBufferLibrary;getStream(Lnet/minecraft/resources/Identifier;Z)Ljava/util/concurrent/CompletableFuture;";
+		String yarn = "Lnet/minecraft/client/sound/SoundLoader;loadStreamed(Lnet/minecraft/util/Identifier;Z)Ljava/util/concurrent/CompletableFuture;";
+		boolean replaced = false;
+		for (var atNode : MixinFit.atNodes(MixinFit.injectorOf(handler))) {
+			for (int i = 0; i + 1 < atNode.values.size(); i += 2) {
+				if ("target".equals(atNode.values.get(i)) && official.equals(atNode.values.get(i + 1))) {
+					atNode.values.set(i + 1, yarn);
+					replaced = true;
+				}
+			}
+		}
+		assertTrue(replaced, "the fixture's redirect target was not found");
+		ClassNode sound = node(classes, "net/minecraft/client/resources/sounds/SoundInstance");
+		ClassNode engine = node(classes, "net/minecraft/client/sounds/SoundEngine");
+		int adaptedCount = FabricSoundMixinAdapter.adapt(mixin, name -> switch (name) {
+			case "net/minecraft/client/resources/sounds/SoundInstance" -> sound;
+			case "net/minecraft/client/sounds/SoundEngine" -> engine;
+			default -> null;
+		});
+		assertEquals(1, adaptedCount);
+		assertEquals("Lnet/minecraft/client/resources/sounds/SoundInstance;getStream(Lnet/minecraft/client/sounds/SoundBufferLibrary;Lnet/minecraft/client/resources/sounds/Sound;Z)Ljava/util/concurrent/CompletableFuture;",
+				MixinFit.value(MixinFit.atNodes(MixinFit.injectorOf(handler)).get(0), "target"));
+	}
+
+	/**
+	 * 1.21.1 names the id type {@code ResourceLocation}; the adapter must accept that spelling too.
+	 */
+	@Test void theOneTwentyOneOfficialRedirectSpellingIsRebuiltToo() throws Exception {
+		Path classes = work.resolve(MOD + "-classes");
+		ClassNode mixin = node(classes, "net/fabricmc/fabric/mixin/client/sound/SoundEngineMixin");
+		MethodNode handler = mixin.methods.stream().filter(m -> m.name.equals("getStream")).findFirst().orElseThrow();
+		String official = "Lnet/minecraft/client/sounds/SoundBufferLibrary;getStream(Lnet/minecraft/resources/Identifier;Z)Ljava/util/concurrent/CompletableFuture;";
+		String named = "Lnet/minecraft/client/sounds/SoundBufferLibrary;getStream(Lnet/minecraft/resources/ResourceLocation;Z)Ljava/util/concurrent/CompletableFuture;";
+		boolean replaced = false;
+		for (var atNode : MixinFit.atNodes(MixinFit.injectorOf(handler))) {
+			for (int i = 0; i + 1 < atNode.values.size(); i += 2) {
+				if ("target".equals(atNode.values.get(i)) && official.equals(atNode.values.get(i + 1))) {
+					atNode.values.set(i + 1, named);
+					replaced = true;
+				}
+			}
+		}
+		assertTrue(replaced, "the fixture's redirect target was not found");
+		handler.desc = handler.desc.replace("Lnet/minecraft/resources/Identifier;", "Lnet/minecraft/resources/ResourceLocation;");
+		mixin.name = "net/fabricmc/fabric/mixin/client/sound/SoundSystemMixin";
+		ClassNode sound = node(classes, "net/minecraft/client/resources/sounds/SoundInstance");
+		ClassNode engine = node(classes, "net/minecraft/client/sounds/SoundEngine");
+		engine.methods.stream().filter(m -> m.name.equals("play")).forEach(m ->
+				m.desc = m.desc.replace(")Lnet/minecraft/client/sounds/SoundEngine$PlayResult;", ")V"));
+		assertEquals(1, FabricSoundMixinAdapter.adapt(mixin, name -> switch (name) {
+			case "net/minecraft/client/resources/sounds/SoundInstance" -> sound;
+			case "net/minecraft/client/sounds/SoundEngine" -> engine;
+			default -> null;
+		}));
+	}
+
+	private static ClassNode node(Path classes, String internalName) throws Exception {
+		ClassNode node = new ClassNode();
+		new ClassReader(Files.readAllBytes(classes.resolve(internalName + ".class"))).accept(node, 0);
+		return node;
 	}
 
 	private static boolean adaptedHolds(WeaveHarness.Result run) {
