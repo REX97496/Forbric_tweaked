@@ -129,30 +129,33 @@ public final class ForbricRegistryHolders {
 	 */
 	public static int backfillFromTheForgeDelegate() {
 		int copied = 0;
+		// One summary line, not one line per built-in registry: the first probe printed a line for every MappedRegistry
+		// and dynamic proxy on every call (hundreds per boot), burying the registries that do have a Forge delegate.
+		int wrappers = 0, withoutFields = 0, unreadable = 0;
 		for (Field f : BuiltInRegistries.class.getFields()) {
 			if (!Registry.class.isAssignableFrom(f.getType())) continue;
 			Object registry;
 			try {
 				registry = f.get(null);
 			} catch (Throwable notReadable) {
-				// Was debug. In the delegate pass this is the only exit before the probe, so a debug-level line here
-				// made "the probe never printed" indistinguishable from "the method never ran".
+				unreadable++;
 				ForbricLog.warn("[Forbric/RegistryHolders] delegate pass could not read field %s: %s: %s", f.getName(),
 						notReadable.getClass().getName(), notReadable.getMessage());
 				continue;
 			}
 			if (registry == null) {
-				ForbricLog.info("[Forbric/RegistryHolders] delegate probe %s: registry field is null", f.getName());
+				unreadable++;
 				continue;
 			}
 			Field mapField = findField(registry.getClass(), "holdersByName");
 			Field delegateField = findField(registry.getClass(), "delegate");
-			// Unconditional, because two rounds produced no output at all and there was no way to tell a skipped
-			// registry from an uncalled method.
-			ForbricLog.info("[Forbric/RegistryHolders] delegate probe %s (%s): holdersByName=%s delegate=%s",
-					f.getName(), registry.getClass().getSimpleName(),
-					mapField == null ? "absent" : "found", delegateField == null ? "absent" : "found");
-			if (mapField == null || delegateField == null) continue;
+			if (mapField == null || delegateField == null) {
+				withoutFields++;
+				continue;
+			}
+			wrappers++;
+			ForbricLog.debug("[Forbric/RegistryHolders] delegate probe %s (%s): holdersByName=found delegate=found",
+					f.getName(), registry.getClass().getSimpleName());
 			try {
 				mapField.setAccessible(true);
 				@SuppressWarnings("unchecked")
@@ -183,6 +186,8 @@ public final class ForbricRegistryHolders {
 						t.getClass().getName(), t.getMessage());
 			}
 		}
+		ForbricLog.info("[Forbric/RegistryHolders] delegate probe: %d wrapper(s) with holdersByName+delegate, %d without them, %d unreadable",
+				wrappers, withoutFields, unreadable);
 		return copied;
 	}
 
@@ -208,7 +213,9 @@ public final class ForbricRegistryHolders {
 				Field mapField = findField(registry.getClass(), "holdersByName");
 				Field delegateField = findField(registry.getClass(), "delegate");
 				if (mapField == null || delegateField == null) {
-					ForbricLog.warn("[Forbric/RegistryHolders] ATTRIBUTE has holdersByName=%s delegate=%s",
+					// Not an anomaly: at this pass ATTRIBUTE is still a plain wrapped registry, and the delegate probe
+					// reports what the later wrapper pass sees. An INFO line keeps the observation without a WARN.
+					ForbricLog.info("[Forbric/RegistryHolders] ATTRIBUTE is not a Forge wrapper at the known-attribute pass (holdersByName=%s delegate=%s); the delegate probe reports the later view",
 							mapField == null ? "absent" : "found", delegateField == null ? "absent" : "found");
 					continue;
 				}
@@ -284,7 +291,7 @@ public final class ForbricRegistryHolders {
 			rootField.setAccessible(true);
 			Object root = rootField.get(null);
 			if (!(root instanceof Registry<?> rootRegistry)) return 0;
-			ForbricLog.warn("[Forbric/RegistryHolders] root pass is disabled: iterating the root registry deadlocks "
+			ForbricLog.info("[Forbric/RegistryHolders] root pass is disabled: iterating the root registry deadlocks "
 					+ "during registration, so this is the identity report only");
 			if (rootRegistry == null) return 0;
 			for (Object value : new Object[0]) {

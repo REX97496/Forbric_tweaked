@@ -46,6 +46,14 @@ public final class MergedBaseFrameRecomputer implements ClassTransformer {
             if (incompatible.isEmpty()) return input;
             ForbricLog.info("[Forbric/Frames] recomputed %s: reference frames %s disagree with the actual hierarchy", className, incompatible);
             return computed;
+        } catch (TypeNotPresentException missing) {
+            // Optional platform classes (for example macOS's ca/weblite/objc/NSObject on a Windows client) are
+            // absent from this base, so a hierarchy that walks through one cannot be read from resources. That is
+            // not a defect in the class being checked: abstain at INFO and keep the verifier's original frames
+            // instead of warning on every boot for a branch this platform never executes.
+            ForbricLog.info("[Forbric/Frames] cannot recompute frames for %s because %s is absent from this base; preserving its original bytes",
+                    className, missing.typeName());
+            return input;
         } catch (Throwable failure) {
             ForbricLog.warn("[Forbric/Frames] cannot prove a frame repair for " + className + "; preserving its original bytes", failure);
             return input;
