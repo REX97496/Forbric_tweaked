@@ -553,6 +553,21 @@ public final class KernelRuntimeClasses {
 		// Generated class family: the closed source group derives the suffix from its executable body digest.
 		// LootSourceCallbacks offers the actual bytes; LootSourceContracts checks every final helper method.
 		CLASSES.put("net.forbric.kernel.runtime.generated.LootCallbacks$", new Entry(Origin.GENERATED, List.of()));
+		// Boot-side mixin/transform adapters name these compiled game-side classes by string but call no static method
+		// on them through the registry seam; KernelRuntimeClassesTest requires every spelled runtime class here.
+		CLASSES.put("net.forbric.kernel.runtime.KernelRegistryViews", new Entry(Origin.COMPILED, List.of()));
+		CLASSES.put("net.forbric.kernel.runtime.KernelFabricEnchantments", new Entry(Origin.COMPILED, List.of()));
+		CLASSES.put("net.forbric.kernel.runtime.KernelFabricIngredients", new Entry(Origin.COMPILED, List.of()));
+		CLASSES.put("net.forbric.kernel.runtime.KernelSuppressedAccessor", new Entry(Origin.COMPILED, List.of()));
+		CLASSES.put("net.forbric.kernel.runtime.KernelSounds", new Entry(Origin.COMPILED, List.of()));
+		CLASSES.put("net.forbric.kernel.runtime.KernelFabricFluids", new Entry(Origin.COMPILED, List.of()));
+		CLASSES.put("net.forbric.kernel.runtime.KernelFabricPayloads", new Entry(Origin.COMPILED, List.of()));
+		CLASSES.put("net.forbric.kernel.runtime.KernelShaders", new Entry(Origin.COMPILED, List.of()));
+		CLASSES.put("net.forbric.kernel.runtime.KernelForgeRegistryNames", new Entry(Origin.COMPILED, List.of()));
+		CLASSES.put("net.forbric.kernel.runtime.KernelKeyProbe", new Entry(Origin.COMPILED, List.of()));
+		CLASSES.put("net.forbric.kernel.runtime.KernelNetProbe", new Entry(Origin.COMPILED, List.of()));
+		CLASSES.put("net.forbric.kernel.runtime.KernelScreenProbe", new Entry(Origin.COMPILED, List.of()));
+		CLASSES.put("net.forbric.kernel.runtime.KernelServerThreads", new Entry(Origin.COMPILED, List.of()));
 	}
 
 	private KernelRuntimeClasses() {

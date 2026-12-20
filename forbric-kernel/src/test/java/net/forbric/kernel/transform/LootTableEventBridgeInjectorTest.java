@@ -29,7 +29,6 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassWriter;
@@ -64,7 +63,7 @@ class LootTableEventBridgeInjectorTest {
 		// 1.21.1 keeps the loot call in LootDataType and has no tag seam at all. Both facts are premises of this
 		// test, so it skips on the line it was not written for rather than failing there — the 1.21.1 shape has its
 		// own test below.
-		Assumptions.assumeTrue(
+		TestFixtures.require(Fixture.STAGED,
 				calls(before, LootTableEventBridgeInjector.EVENT_HOOKS, LootTableEventBridgeInjector.LOAD_LOOT_TABLE) == 1
 						&& calls(before, LootTableEventBridgeInjector.TAG_LOADER, LootTableEventBridgeInjector.LOAD_TAGS) == 1,
 				"this line's ReloadableServerRegistries does not carry both seams (1.21.1 does not)");
@@ -94,7 +93,7 @@ class LootTableEventBridgeInjectorTest {
 	@Test
 	void theLootCallStillStoresItsResultInSlotFive() throws Exception {
 		byte[] original = bytesOf(OWNER);
-		Assumptions.assumeTrue(
+		TestFixtures.require(Fixture.STAGED,
 				calls(parse(original), LootTableEventBridgeInjector.EVENT_HOOKS, LootTableEventBridgeInjector.LOAD_LOOT_TABLE) == 1,
 				"this line does not keep the loot call here (1.21.1 keeps it in LootDataType)");
 		ClassNode after = parse(new LootTableEventBridgeInjector().transform(LootTableEventBridgeInjector.TARGET, original, null));
@@ -116,7 +115,7 @@ class LootTableEventBridgeInjectorTest {
 	void aSecondPassChangesNothingFurther() throws Exception {
 		byte[] original = bytesOf(OWNER);
 		ClassNode before = parse(original);
-		Assumptions.assumeTrue(
+		TestFixtures.require(Fixture.STAGED,
 				calls(before, LootTableEventBridgeInjector.EVENT_HOOKS, LootTableEventBridgeInjector.LOAD_LOOT_TABLE) == 1
 						&& calls(before, LootTableEventBridgeInjector.TAG_LOADER, LootTableEventBridgeInjector.LOAD_TAGS) == 1,
 				"only the two-seam shape is routed twice here");

@@ -144,7 +144,16 @@ class WeaveCoverageCensusTest {
 	private static final String NO_SCENARIO = "no weave scenario yet; ClassNode-level tests only";
 	/** Only shrinks. Every row is a stage whose output no CI test has yet run through the real weave. */
 	static final Map<String, String> NOT_WOVEN_YET = notWovenYet(
-			"FabricMiningMixinAdapter");
+			"FabricMiningMixinAdapter",
+			// Added after the census only checked the adapters it already knew; no real-Mixin weave test exists yet.
+			"CuriosEnchantedCountMixinAdapter", "FabricBlockApiMixinAdapter", "FabricBlockViewMixinAdapter",
+			"FabricDataGenMixinAdapter", "FabricEntitySleepMixinAdapter", "FabricIndigoSectionBuilderMixinAdapter",
+			"FabricItemApiMixinAdapter", "FabricItemRegistryLoaderMixinAdapter", "FabricItemRemainderMixinAdapter",
+			"FabricLifecycleMixinAdapter", "FabricModelLoadingMixinAdapter", "FabricObjectBuilderMixinAdapter",
+			"FabricParticlesMixinAdapter", "FabricRecipeIngredientMixinAdapter", "FabricResourceLoaderMixinAdapter",
+			"FabricScreenApiMixinAdapter", "FabricScreenHandlerMixinAdapter", "FabricShaderProgramMixinAdapter",
+			"MixinAccessorRebind", "MixinCapturedLocalsShim", "MixinConstructorAnchorPin", "MixinRenamedCall",
+			"MixinRetypedShadowBind", "MixinShadowFieldBind", "MixinUnmappedMemberHandlers");
 
 	@Test void everyPipelineStageIsWovenOrListedWithAReason() throws Exception {
 		Set<String> configTime = configTimeStages();
