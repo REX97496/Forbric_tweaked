@@ -446,6 +446,10 @@ public final class ForbricMixinService
 		MixinCapturedLocalsShim.adapt(node, this::mergedBaseNodeWithCode);
 		FabricClientMixinAnchors.adapt(node, this::mergedBaseNodeWithCode);
 		FabricSoundMixinAdapter.adapt(node, this::mergedBaseNodeWithCode);
+		// …and fabric-content-registries-v0's two fuel @Redirects target calls to getFuel() inside
+		// isFuel/getBurnDuration that the merged base replaced with ForgeHooks.getBurnTime; both
+		// handlers are dropped while fuelTimeMapHook (which enriches getFuel()) stays attached.
+		FabricContentRegistriesMixinAdapter.adapt(node, this::mergedBaseNodeWithCode);
 		MixinSpriteLoaderCallbackAdapter.adapt(node, this::mergedBaseNodeWithCode);
 		FabricFluidFlowMixinAdapter.adapt(node, this::mergedBaseNodeWithCode);
 		MixinFluidInteractionAdapter.adapt(node, this::mergedBaseNodeWithCode);
