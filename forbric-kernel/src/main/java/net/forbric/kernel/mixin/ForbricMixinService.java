@@ -325,6 +325,9 @@ public final class ForbricMixinService
 		MixinEntitySoundCallbackAdapter.adapt(node, this::mergedBaseNodeWithCode);
 		MixinHudContextAdapter.adapt(node, this::mergedBaseNodeWithCode);
 		FabricRegistrySyncMixinAdapter.adapt(node, this::mergedBaseNodeWithCode);
+		// Fabric networking's payload-codec wrappers target the two-argument codec the merged base replaced with
+		// NeoForge's four-argument one; the kernel installs the same provider on that call, so the wrappers are dead.
+		FabricNetworkingMixinAdapter.adapt(node, this::mergedBaseNodeWithCode);
 		FabricRegistryLoaderMixinAdapter.adapt(node, this::mergedBaseNodeWithCode);
 		FabricRegistryInitializationMixinAdapter.adapt(node, this::mergedBaseNode);
 		FabricFreezeHookMixinAdapter.adapt(node, this::mergedBaseNode);

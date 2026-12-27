@@ -918,6 +918,7 @@ public final class KernelGuestMixinAdapter {
     private static byte[] adaptedSourceProtocols(byte[] bytes,Function<String,byte[]> resource) {
         ClassNode node=MixinFit.parse(bytes);
         int changed=FabricRegistrySyncMixinAdapter.adapt(node,n->{byte[] b=resource.apply(n+".class");return b==null?null:MixinFit.parse(b);},false);
+        changed+=FabricNetworkingMixinAdapter.adapt(node,n->{byte[] b=resource.apply(n+".class");return b==null?null:MixinFit.parse(b);},false);
         changed+=FabricRegistryInitializationMixinAdapter.adapt(node,n->{byte[] b=resource.apply(n+".class");return b==null?null:MixinFit.parse(b);});
         changed+=FabricRegistryLoaderMixinAdapter.adapt(node,n->{byte[] b=resource.apply(n+".class");return b==null?null:MixinFit.parse(b);});
         changed+=FabricCreativePagerMixinAdapter.adapt(node,n->{byte[] b=resource.apply(n+".class");return b==null?null:MixinFit.parse(b);});

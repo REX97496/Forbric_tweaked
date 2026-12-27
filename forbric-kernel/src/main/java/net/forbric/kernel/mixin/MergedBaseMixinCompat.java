@@ -122,6 +122,9 @@ public final class MergedBaseMixinCompat {
         // The registry-sync client mixins shadow numeric-ID maps the merged base replaced with object-keyed maps;
         // dropping their dead tracking hook leaves a harmless empty mixin, so they must not be refused as unshadable.
         if(FabricRegistrySyncMixinAdapter.adapt(copy(node),classes,false)>0)return null;
+        // Fabric networking's packet-codec wrappers target the two-argument CustomPacketPayload.codec the merged
+        // base replaced; dropping those dead handlers leaves nothing for the gates below to reject.
+        if(FabricNetworkingMixinAdapter.adapt(copy(node),classes,false)>0)return null;
         // Before any gate reads a @Shadow: a field whose type this base re-typed (Forge and NeoForge both replace
         // BlockColors' IdMapper with a Map) is pointed at the field the base really declares, so the gates below judge
         // the mixin as it will be handed to Mixin rather than as the other lines compiled it. Round 206: without this
