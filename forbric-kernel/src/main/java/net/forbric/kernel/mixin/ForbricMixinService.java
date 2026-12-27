@@ -450,6 +450,12 @@ public final class ForbricMixinService
 		// isFuel/getBurnDuration that the merged base replaced with ForgeHooks.getBurnTime; both
 		// handlers are dropped while fuelTimeMapHook (which enriches getFuel()) stays attached.
 		FabricContentRegistriesMixinAdapter.adapt(node, this::mergedBaseNodeWithCode);
+		// …and fabric-rendering-fluids-v1's FluidRendererMixin has five handlers anchored on calls
+		// (isNeighborSameFluid, BlockState.getBlock) and a field read (waterOverlay) that the merged
+		// LiquidBlockRenderer.tesselate no longer has; only those five dead handlers are dropped, while
+		// onHeadRender, onResourceReloadReturn and modTintColor stay and the tesselate shim supplies
+		// Fabric sprites and tint through KernelFabricFluids.
+		FabricRenderingFluidsMixinAdapter.adapt(node, this::mergedBaseNodeWithCode);
 		MixinSpriteLoaderCallbackAdapter.adapt(node, this::mergedBaseNodeWithCode);
 		FabricFluidFlowMixinAdapter.adapt(node, this::mergedBaseNodeWithCode);
 		MixinFluidInteractionAdapter.adapt(node, this::mergedBaseNodeWithCode);
