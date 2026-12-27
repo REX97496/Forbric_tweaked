@@ -151,6 +151,7 @@ class WeaveCoverageCensusTest {
 			"FabricItemApiMixinAdapter", "FabricItemRegistryLoaderMixinAdapter", "FabricItemRemainderMixinAdapter",
 			"FabricLifecycleMixinAdapter", "FabricModelLoadingMixinAdapter", "FabricObjectBuilderMixinAdapter",
 			"FabricContentRegistriesMixinAdapter", "FabricRenderingFluidsMixinAdapter",
+			"FabricRegistrySyncMixinAdapter",
 			"FabricParticlesMixinAdapter", "FabricRecipeIngredientMixinAdapter", "FabricResourceLoaderMixinAdapter",
 			"FabricScreenApiMixinAdapter", "FabricScreenHandlerMixinAdapter", "FabricShaderProgramMixinAdapter",
 			"MixinAccessorRebind", "MixinCapturedLocalsShim", "MixinConstructorAnchorPin", "MixinRenamedCall",
